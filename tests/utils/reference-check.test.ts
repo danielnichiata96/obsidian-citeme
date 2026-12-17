@@ -86,6 +86,8 @@ describe("classifyReference", () => {
 		[{ status: "unverified" as const, likelyHallucinated: true }, "possibly-fabricated"],
 		[{ status: "unverified" as const, verificationKind: "suspicious" as const }, "possibly-fabricated"],
 		[{ status: "unverified" as const, verificationKind: "grey-literature" as const }, "grey-literature"],
+		[{ status: "unverified" as const, verificationKind: "no-public-source" as const, found: null }, "no-public-source"],
+		[{ status: "unverified" as const, verificationKind: "no-public-source" as const, likelyHallucinated: true }, "possibly-fabricated"],
 		[{ status: "partial-match" as const }, "partial"],
 		[{ status: "unverified" as const, verificationKind: "not-found" as const, found: null }, "not-found"],
 		[{ structuredIssues: [{ code: "doi_mismatch", field: "doi", message: "DOI differs" }] }, "doi-differs"],
@@ -108,8 +110,9 @@ describe("countVerdicts", () => {
 				reference({ verificationKind: "retracted" }),
 				reference({ status: "unverified", found: null, verificationKind: "not-found" }),
 				reference({ status: "unverified", likelyHallucinated: true }),
+				reference({ status: "unverified", found: null, verificationKind: "no-public-source" }),
 			])
-		).toEqual({ found: 1, review: 2, notFound: 2 });
+		).toEqual({ found: 1, review: 3, notFound: 2 });
 	});
 });
 

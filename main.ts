@@ -178,6 +178,7 @@ export default class CiteMePlugin extends Plugin {
 		const { apiBaseUrl, apiToken } = this.settings;
 		new CiteMeCheckModal(
 			this.app,
+			text,
 			() => checkReferences(text, apiBaseUrl, apiToken),
 			apiToken.trim() !== ""
 		).open();

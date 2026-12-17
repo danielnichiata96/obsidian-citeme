@@ -1,3 +1,4 @@
+import { CITEME_TOKEN_PLACE } from "./constants";
 import { findHeadingIndex, findSectionEnd } from "./formatter";
 
 /**
@@ -17,6 +18,7 @@ export const VERIFICATION_KINDS = [
 	"indexed",
 	"web-verified",
 	"grey-literature",
+	"no-public-source",
 	"retracted",
 	"not-found",
 	"suspicious",
@@ -100,6 +102,7 @@ export type ReferenceVerdict =
 	| "needs-review"
 	| "partial"
 	| "grey-literature"
+	| "no-public-source"
 	| "retracted"
 	| "not-found"
 	| "possibly-fabricated";
@@ -115,6 +118,7 @@ export const VERDICT_LABELS: Record<ReferenceVerdict, string> = {
 	"needs-review": "Found, but needs review",
 	partial: "Partial match",
 	"grey-literature": "Not indexed (grey literature)",
+	"no-public-source": "Legal document, check it at the official source",
 	retracted: "Retracted",
 	"not-found": "Not found, check by hand",
 	"possibly-fabricated": "Possibly fabricated, check by hand",
@@ -134,6 +138,10 @@ export function classifyReference(ref: CheckedReference): ReferenceVerdict {
 		return "possibly-fabricated";
 	}
 	if (ref.verificationKind === "grey-literature") return "grey-literature";
+	// A law or court decision with no record: the scholarly indexes do not
+	// hold these and many have no public source to query, so the web app asks
+	// for a check at the official source instead of calling it "not found".
+	if (ref.verificationKind === "no-public-source") return "no-public-source";
 	if (ref.status === "partial-match") return "partial";
 	if (ref.status === "unverified") return "not-found";
 	const reviewIssue = findReviewIssue(ref);
@@ -264,8 +272,7 @@ export function describeReferenceCheckFailure(
 	if (hasToken && hitAnonymousLimit) {
 		return {
 			action: "replace-token",
-			message:
-				"CiteMe did not recognize the token in the plugin settings, so this check ran on the free limits and reached them. Create a new token in your CiteMe settings and paste it into the plugin settings.",
+			message: `CiteMe did not recognize the token in the plugin settings, so this check ran on the free limits and reached them. Create a new token on citeme.app in ${CITEME_TOKEN_PLACE} and paste it into the plugin settings.`,
 		};
 	}
 	if (status === 400 && error.code?.startsWith("VALIDATION")) {
@@ -301,8 +308,7 @@ export function describeReferenceCheckFailure(
 	if (status === 401) {
 		return {
 			action: "replace-token",
-			message:
-				"CiteMe did not accept the token in the plugin settings. Create a new token in your CiteMe settings.",
+			message: `CiteMe did not accept the token in the plugin settings. Create a new token on citeme.app in ${CITEME_TOKEN_PLACE}.`,
 		};
 	}
 	if (status === 413) {

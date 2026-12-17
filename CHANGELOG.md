@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-17
+
+### Fixed
+- "Open the CiteMe reference checker", after a check, opens the checker with the same references already in its input; before, it opened empty. The references travel in the link's fragment, which never reaches CiteMe's server. When the link would pass 2,000 characters on Windows (Obsidian cannot open longer ones there) or 32,000 elsewhere, the button copies the references to the clipboard instead, and says so.
+- The token setting and the token errors say where the token is on citeme.app (Settings → Account → Integrations). "Create a token" still opens that tab, but someone who has to sign in first comes back to the first tab of Settings.
+- A law or court decision that CiteMe has no record of shows as "Legal document, check it at the official source", to review, as in the CiteMe web app; before, it showed as not found.
+
+### Changed
+- The plugin description says that no Zotero or Better BibTeX is needed.
+
 ## [1.2.0] - 2026-11-09
 
 ### Added

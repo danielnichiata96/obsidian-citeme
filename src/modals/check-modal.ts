@@ -1,5 +1,10 @@
-import { App, Modal } from "obsidian";
+import { App, Modal, Notice, Platform } from "obsidian";
 import { type CheckResponse, ReferenceCheckError } from "../api";
+import {
+	MAX_CHECKER_URL_LENGTH,
+	MAX_CHECKER_URL_LENGTH_WINDOWS,
+	buildCheckerUrlWithReferences,
+} from "../utils/checker-link";
 import {
 	CITEME_CHECKER_LINK,
 	CITEME_PASS_LINK_MONTHLY_LIMIT,
@@ -26,6 +31,7 @@ const VERDICT_GROUP: Record<ReferenceVerdict, "found" | "review" | "missing"> =
 		"needs-review": "review",
 		partial: "review",
 		"grey-literature": "review",
+		"no-public-source": "review",
 		retracted: "review",
 		"not-found": "missing",
 		"possibly-fabricated": "missing",
@@ -33,16 +39,19 @@ const VERDICT_GROUP: Record<ReferenceVerdict, "found" | "review" | "missing"> =
 
 /** Runs one reference check and shows its result or a message to act on. */
 export class CiteMeCheckModal extends Modal {
+	private references: string;
 	private run: () => Promise<CheckResponse>;
 	private hasToken: boolean;
 	private closed = false;
 
 	constructor(
 		app: App,
+		references: string,
 		run: () => Promise<CheckResponse>,
 		hasToken: boolean
 	) {
 		super(app);
+		this.references = references;
 		this.run = run;
 		this.hasToken = hasToken;
 	}
@@ -132,11 +141,46 @@ export class CiteMeCheckModal extends Modal {
 				CITEME_PASS_LINK_TRUNCATED
 			);
 		}
-		addLinkButton(
-			buttons,
-			"Open the CiteMe reference checker",
-			CITEME_CHECKER_LINK
+		this.addCheckerButton(buttons);
+	}
+
+	/**
+	 * Open the web checker with these references already in its input. A list
+	 * too long for a link goes through the clipboard instead, and the button
+	 * says so before it overwrites the clipboard.
+	 */
+	private addCheckerButton(parent: HTMLElement): void {
+		const url = buildCheckerUrlWithReferences(
+			CITEME_CHECKER_LINK,
+			this.references,
+			Platform.isWin
+				? MAX_CHECKER_URL_LENGTH_WINDOWS
+				: MAX_CHECKER_URL_LENGTH
 		);
+		if (url) {
+			addLinkButton(parent, "Open the CiteMe reference checker", url);
+			return;
+		}
+
+		const button = parent.createEl("button", {
+			text: "Copy references and open the checker",
+		});
+		button.addEventListener("click", () => {
+			navigator.clipboard.writeText(this.references.trim()).then(
+				() => {
+					new Notice(
+						"References copied. Paste them into the CiteMe checker."
+					);
+					window.open(CITEME_CHECKER_LINK, "_blank");
+				},
+				() => {
+					new Notice(
+						"Could not copy the references. Copy them from the note and paste them into the CiteMe checker."
+					);
+					window.open(CITEME_CHECKER_LINK, "_blank");
+				}
+			);
+		});
 	}
 
 	private renderFailure(failure: CheckFailure): void {

@@ -1,9 +1,9 @@
 {
 	"id": "citeme",
 	"name": "CiteMe - Academic Citations",
-	"version": "1.2.0",
+	"version": "1.2.1",
 	"minAppVersion": "1.4.0",
-	"description": "Search scholarly databases, insert formatted citations in 60 styles, and check whether the references in a note exist. No account needed.",
+	"description": "Search scholarly databases, insert formatted citations in 60 styles, and check whether the references in a note exist. No account, Zotero or Better BibTeX needed.",
 	"author": "CiteMe",
 	"authorUrl": "https://citeme.app",
 	"fundingUrl": "https://citeme.app/pricing?utm_source=obsidian&utm_medium=plugin&utm_campaign=funding",

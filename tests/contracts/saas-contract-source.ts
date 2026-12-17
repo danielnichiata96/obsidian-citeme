@@ -17,6 +17,17 @@ export interface SaasContractSnapshot {
 		anonymousReferencesPerCheck: number;
 		anonymousChecksPerMonth: number;
 	};
+	/** What the plugin's links to the web app rely on. */
+	links: {
+		/** Fragment the checker page reads references from. */
+		checkerRefsHashPrefix: string;
+		/** Largest text the checker page accepts from that fragment, in UTF-8 bytes. */
+		checkerTextMaxBytes: number;
+		/** Settings sends a signed-out visitor through sign-in and back. */
+		settingsRequiresSignIn: boolean;
+		/** Settings tabs a `#tab` fragment opens. */
+		settingsTabs: string[];
+	};
 }
 
 const LIVE_SAAS_ROOT = resolve(process.cwd(), "../citeme");

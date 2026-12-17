@@ -5,6 +5,7 @@ import {
 	INSERT_FORMATS,
 	CITEME_SETTINGS_LINK,
 	CITEME_TOKEN_LINK,
+	CITEME_TOKEN_PLACE,
 	DEFAULT_SETTINGS,
 } from "./utils/constants";
 import {
@@ -122,7 +123,7 @@ export class CiteMeSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName("CiteMe token")
 			.setDesc(
-				`Optional, for "Check references in this note". With a token, checks use your CiteMe plan; Pro has no monthly limit. Without one, a check covers up to ${ANONYMOUS_REFERENCES_PER_CHECK} references and each network gets ${ANONYMOUS_CHECKS_PER_MONTH} checks a month. The token is saved in this vault's plugin data, so leave it out of vaults you share.`
+				`Optional, for "Check references in this note". With a token, checks use your CiteMe plan; Pro has no monthly limit. Without one, a check covers up to ${ANONYMOUS_REFERENCES_PER_CHECK} references and each network gets ${ANONYMOUS_CHECKS_PER_MONTH} checks a month. Create one on citeme.app in ${CITEME_TOKEN_PLACE}. The token is saved in this vault's plugin data, so leave it out of vaults you share.`
 			)
 			.addText((text) => {
 				text.inputEl.type = "password";

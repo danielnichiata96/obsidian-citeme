@@ -79,6 +79,7 @@
 		"verificationKinds": [
 			"grey-literature",
 			"indexed",
+			"no-public-source",
 			"not-found",
 			"retracted",
 			"suspicious",
@@ -92,5 +93,16 @@
 		],
 		"anonymousReferencesPerCheck": 10,
 		"anonymousChecksPerMonth": 5
+	},
+	"links": {
+		"checkerRefsHashPrefix": "#refs=",
+		"checkerTextMaxBytes": 51200,
+		"settingsRequiresSignIn": true,
+		"settingsTabs": [
+			"account",
+			"integrations",
+			"plan",
+			"preferences"
+		]
 	}
 }

@@ -118,8 +118,19 @@ export const CITEME_APP_URL = "https://citeme.app";
  */
 export const CITEME_SETTINGS_LINK = `${CITEME_APP_URL}/?utm_source=obsidian&utm_medium=plugin&utm_campaign=settings`;
 
-/** Where a CiteMe user creates the token the reference check can send. */
+/**
+ * Where a CiteMe user creates the token the reference check can send: the
+ * Account tab of Settings. A signed-out visitor is sent to sign in and comes
+ * back to Settings, but on its first tab: the `#account` fragment does not
+ * survive the sign-in, so the plugin's text names the place too.
+ *
+ * Not `/login?redirect=...`: for a visitor who is already signed in, the web
+ * app turns a redirect that holds `?` or `#` into a broken path.
+ */
 export const CITEME_TOKEN_LINK = `${CITEME_APP_URL}/settings?utm_source=obsidian&utm_medium=plugin&utm_campaign=token#account`;
+
+/** Where the token lives once signed in, named in the plugin's text. */
+export const CITEME_TOKEN_PLACE = "Settings → Account → Integrations";
 
 export const CITEME_CHECKER_LINK = `${CITEME_APP_URL}/tools/reference-checker?utm_source=obsidian&utm_medium=plugin&utm_campaign=check_references`;
 

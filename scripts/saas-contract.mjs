@@ -26,6 +26,10 @@ export function saasPaths(saasRoot) {
 			saasRoot,
 			"lib/product/reference-check-limits.ts"
 		),
+		checkerPrefill: resolve(saasRoot, "lib/reference-check/persistence.ts"),
+		productConstants: resolve(saasRoot, "lib/product/constants.ts"),
+		authRedirect: resolve(saasRoot, "lib/auth/redirect.ts"),
+		settingsPage: resolve(saasRoot, "app/(app)/settings/settings-content.tsx"),
 	};
 }
 
@@ -45,6 +49,7 @@ export function readSaasContract(saasRoot) {
 			readFileSync(paths.anonymousCiteQuota, "utf8")
 		),
 		referenceCheck: readReferenceCheckContract(paths),
+		links: readLinksContract(paths),
 	};
 }
 
@@ -108,6 +113,56 @@ function readReferenceCheckContract(paths) {
 			"ANONYMOUS_MONTHLY_REFERENCE_CHECK_LIMIT"
 		),
 	};
+}
+
+/**
+ * What the plugin's links to the web app rely on: the fragment the checker
+ * page reads references from and its input limit, that Settings sends a
+ * signed-out visitor through sign-in and back, and the Settings tabs a
+ * fragment can open (the token lives on `account`).
+ */
+function readLinksContract(paths) {
+	const prefill = readFileSync(paths.checkerPrefill, "utf8").match(
+		/const HASH_REFS_PREFIX = '([^']+)'/
+	);
+	if (!prefill) throw new Error("Could not find HASH_REFS_PREFIX in SaaS source");
+	const tabs = readFileSync(paths.settingsPage, "utf8").match(
+		/const TABS = \[([^\]]*)\]/
+	);
+	if (!tabs) throw new Error("Could not find the Settings TABS in SaaS source");
+	return {
+		checkerRefsHashPrefix: prefill[1],
+		checkerTextMaxBytes: extractProductConstant(
+			readFileSync(paths.productConstants, "utf8"),
+			"REFERENCE_CHECK_MAX_SIZE_BYTES"
+		),
+		settingsRequiresSignIn: extractStringArray(
+			readFileSync(paths.authRedirect, "utf8"),
+			"PROTECTED_ROUTE_PREFIXES"
+		).includes("/settings"),
+		settingsTabs: [...tabs[1].matchAll(/'([^']+)'/g)].map((m) => m[1]).sort(),
+	};
+}
+
+/** Members of `export const NAME = ['a', 'b'];`, in source order. */
+function extractStringArray(source, name) {
+	const block = source.match(
+		new RegExp(`export const ${name}[^=]*= \\[([^\\]]*)\\]`)
+	);
+	if (!block) throw new Error(`Could not find array ${name} in SaaS source`);
+	return [...block[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+}
+
+/** `export const NAME = 50 * 1024;` → 51200 (digits and `*` only). */
+function extractProductConstant(source, name) {
+	const match = source.match(
+		new RegExp(`export const ${name}\\s*=\\s*([\\d\\s*_]+);`)
+	);
+	if (!match) throw new Error(`Could not find constant ${name} in SaaS source`);
+	return match[1]
+		.split("*")
+		.map((factor) => Number(factor.replace(/[\s_]/g, "")))
+		.reduce((product, factor) => product * factor, 1);
 }
 
 /** Members of `export type Name = 'a' | 'b';`, sorted. */
