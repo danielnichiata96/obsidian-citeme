@@ -57,7 +57,7 @@ Copy `main.js`, `manifest.json`, and `styles.css` to your vault at `.obsidian/pl
 
 ### Insert as New Note
 
-Run "Insert as new note" from the command palette, search, and pick a paper. The plugin creates a note named after the first author, the title and the year, with the paper's metadata (authors, title, year, venue, DOI link, abstract) as note properties. Notes go to the "Citation notes folder" and carry the "Citation note tag".
+Run "Insert as new note" from the command palette, search, and pick a paper. The plugin creates a note named after the first author, the title and the year, with the paper's metadata (authors, title, year, venue, DOI link, abstract, and a BibTeX record when enabled) as note properties. Notes go to the "Citation notes folder" and carry the "Citation note tag".
 
 ### Check References
 
@@ -108,6 +108,7 @@ When enabled (default), the plugin automatically:
 | References heading | `## References` | Heading text for the references section |
 | Citation notes folder | `CiteMe` | Folder for notes created by "Insert as new note" (nested paths work) |
 | Citation note tag | `CiteMe` | Tag written to the properties of those notes |
+| Include BibTeX in citation notes | On | Add a `bibtex` property with the paper's BibTeX record to those notes |
 
 ![CiteMe plugin settings](https://raw.githubusercontent.com/danielnichiata96/obsidian-citeme/main/docs/screenshots/settings.png)
 

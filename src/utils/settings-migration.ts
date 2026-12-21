@@ -10,6 +10,7 @@ export interface CiteMeSettings {
 	referencesHeading: string;
 	citationNotesFolder: string;
 	citationNoteTag: string;
+	includeBibtexInNote: boolean;
 	sortBy: "relevance" | "year" | "citations";
 	apiBaseUrl: string;
 	/** Optional CiteMe API token; only the reference check sends it. */

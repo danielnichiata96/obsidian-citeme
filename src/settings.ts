@@ -183,5 +183,19 @@ export class CiteMeSettingTab extends PluginSettingTab {
 						await this.plugin.saveSettings();
 					});
 			});
+
+		new Setting(containerEl)
+			.setName("Include BibTeX in citation notes")
+			.setDesc(
+				"Add a bibtex property with the paper's BibTeX record to notes created by Insert as new note"
+			)
+			.addToggle((toggle) => {
+				toggle
+					.setValue(this.plugin.settings.includeBibtexInNote)
+					.onChange(async (value) => {
+						this.plugin.settings.includeBibtexInNote = value;
+						await this.plugin.saveSettings();
+					});
+			});
 	}
 }

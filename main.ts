@@ -11,6 +11,7 @@ import {
 	getUsedQuota,
 	type QuotaInfo,
 } from "./src/utils/access";
+import { BIBTEX_STYLE } from "./src/utils/constants";
 import { insertCitation, InsertFormat } from "./src/utils/formatter";
 import {
 	buildCitationNoteMarkdown,
@@ -158,7 +159,9 @@ export default class CiteMePlugin extends Plugin {
 			},
 			(quota) => this.updateQuotaInfo(quota),
 			(error) => this.handleApiError(error),
-			initialQuery
+			initialQuery,
+			undefined,
+			this.settings.includeBibtexInNote ? BIBTEX_STYLE : undefined
 		).open();
 	}
 
@@ -224,7 +227,10 @@ export default class CiteMePlugin extends Plugin {
 			const notePath = this.nextAvailableNotePath(noteBaseName);
 			const content = buildCitationNoteMarkdown(
 				result,
-				this.settings.citationNoteTag
+				this.settings.citationNoteTag,
+				this.settings.includeBibtexInNote
+					? result.formatted.reference
+					: undefined
 			);
 
 			const file = await this.app.vault.create(notePath, content);
