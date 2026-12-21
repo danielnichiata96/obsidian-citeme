@@ -47,7 +47,8 @@ export function sanitizeNoteBaseName(value: string): string {
 
 export function buildCitationNoteMarkdown(
 	result: CitationResult,
-	noteTag: string
+	noteTag: string,
+	bibtex?: string | null
 ): string {
 	const { paper } = result;
 	const lines: string[] = ["---"];
@@ -80,6 +81,10 @@ export function buildCitationNoteMarkdown(
 		lines.push(`doi: ${yamlString(doiLink(paper.doi))}`);
 	}
 	lines.push(`citeme_paper_id: ${yamlString(paper.id)}`);
+	const bibtexValue = bibtex?.trim();
+	if (bibtexValue) {
+		lines.push(`bibtex: ${yamlString(bibtexValue)}`);
+	}
 	if (paper.abstract) {
 		lines.push(`abstract: ${yamlString(paper.abstract)}`);
 	}

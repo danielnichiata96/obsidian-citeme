@@ -126,4 +126,18 @@ describe("buildCitationNoteMarkdown", () => {
 		const markdown = buildCitationNoteMarkdown(result, "literature/citeme");
 		expect(markdown).toContain('tags:\n  - "literature/citeme"');
 	});
+
+	it("adds the bibtex string to frontmatter when provided", () => {
+		const bibtex =
+			"@article{lecun2015,\n  title = {Deep learning}\n}";
+		const markdown = buildCitationNoteMarkdown(result, "CiteMe", bibtex);
+
+		expect(markdown).toContain(`bibtex: ${JSON.stringify(bibtex)}`);
+	});
+
+	it("omits the bibtex field when the string is blank", () => {
+		const markdown = buildCitationNoteMarkdown(result, "CiteMe", "  ");
+
+		expect(markdown).not.toContain("bibtex:");
+	});
 });

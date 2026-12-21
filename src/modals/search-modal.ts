@@ -15,6 +15,7 @@ export class CiteMeSearchModal extends SuggestModal<CitationResult> {
 	private pendingResolve: ((results: CitationResult[]) => void) | null = null;
 	private initialQuery: string;
 	private formatOverride: InsertFormat | null;
+	private styleOverride: string | null;
 	private currentRequestId = 0;
 
 	constructor(
@@ -24,7 +25,8 @@ export class CiteMeSearchModal extends SuggestModal<CitationResult> {
 		onQuotaUpdate: (quota: QuotaInfo) => void,
 		onApiError: (error: unknown) => void,
 		initialQuery?: string,
-		formatOverride?: InsertFormat
+		formatOverride?: InsertFormat,
+		styleOverride?: string
 	) {
 		super(app);
 		this.settings = settings;
@@ -33,6 +35,7 @@ export class CiteMeSearchModal extends SuggestModal<CitationResult> {
 		this.onApiError = onApiError;
 		this.initialQuery = initialQuery || "";
 		this.formatOverride = formatOverride || null;
+		this.styleOverride = styleOverride || null;
 
 		this.setPlaceholder("Search academic citations...");
 		this.setInstructions([
@@ -68,7 +71,7 @@ export class CiteMeSearchModal extends SuggestModal<CitationResult> {
 			return [];
 		}
 
-		const style = this.settings.defaultStyle;
+		const style = this.styleOverride ?? this.settings.defaultStyle;
 
 		return new Promise((resolve) => {
 			if (this.debounceTimer) {

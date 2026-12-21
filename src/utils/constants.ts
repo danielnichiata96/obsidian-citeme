@@ -98,6 +98,7 @@ export const DEFAULT_SETTINGS = {
 	referencesHeading: "## References",
 	citationNotesFolder: "CiteMe",
 	citationNoteTag: "CiteMe",
+	includeBibtexInNote: true,
 	sortBy: "relevance" as const,
 	apiBaseUrl: "https://citeme.app",
 	apiToken: "",
@@ -109,6 +110,7 @@ export const DEFAULT_SETTINGS = {
  */
 export const SEARCH_DEBOUNCE_MS = 800;
 
+export const BIBTEX_STYLE = "bibtex";
 export const CITEME_SOURCE_HEADER = "obsidian-plugin";
 export const CITEME_APP_URL = "https://citeme.app";
 
