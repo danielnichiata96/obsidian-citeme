@@ -108,7 +108,7 @@ When enabled (default), the plugin automatically:
 | References heading | `## References` | Heading text for the references section |
 | Citation notes folder | `CiteMe` | Folder for notes created by "Insert as new note" (nested paths work) |
 | Citation note tag | `CiteMe` | Tag written to the properties of those notes |
-| Include BibTeX in citation notes | On | Add a `bibtex` property with the paper's BibTeX record to those notes |
+| Include BibTeX in citation notes | Off | Add a `bibtex` property with the paper's BibTeX record to those notes |
 
 ![CiteMe plugin settings](https://raw.githubusercontent.com/danielnichiata96/obsidian-citeme/main/docs/screenshots/settings.png)
 

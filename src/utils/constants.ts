@@ -98,7 +98,7 @@ export const DEFAULT_SETTINGS = {
 	referencesHeading: "## References",
 	citationNotesFolder: "CiteMe",
 	citationNoteTag: "CiteMe",
-	includeBibtexInNote: true,
+	includeBibtexInNote: false,
 	sortBy: "relevance" as const,
 	apiBaseUrl: "https://citeme.app",
 	apiToken: "",

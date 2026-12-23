@@ -140,4 +140,14 @@ describe("buildCitationNoteMarkdown", () => {
 
 		expect(markdown).not.toContain("bibtex:");
 	});
+
+	it("omits the bibtex field when the API sends a formatted citation instead", () => {
+		const markdown = buildCitationNoteMarkdown(
+			result,
+			"CiteMe",
+			"Dirac, P. A. M. (1995). *The Principles of Quantum Mechanics*."
+		);
+
+		expect(markdown).not.toContain("bibtex:");
+	});
 });

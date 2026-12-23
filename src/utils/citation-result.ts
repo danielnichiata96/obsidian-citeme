@@ -6,6 +6,7 @@
  * Kept free of `obsidian` imports so tests can run it in Node.
  * Contract: tests/contracts/api-contract.test.ts.
  */
+import { BIBTEX_STYLE } from "./constants";
 import { htmlToMarkdown } from "./html-to-markdown";
 
 export interface Paper {
@@ -40,7 +41,10 @@ export interface CitationResult {
 /** `formatted` fields the plugin reads; pinned to the API's ApiFormattedCitation. */
 export const FORMATTED_FIELDS = ["reference", "inText"] as const;
 
-export function normalizeCitationResult(raw: unknown): CitationResult {
+export function normalizeCitationResult(
+	raw: unknown,
+	style?: string
+): CitationResult {
 	const record = asRecord(raw);
 	const paper = asRecord(record.paper);
 	const formatted = asRecord(record.formatted);
@@ -61,7 +65,12 @@ export function normalizeCitationResult(raw: unknown): CitationResult {
 			abstract: asString(paper.abstract),
 		},
 		formatted: {
-			reference: htmlToMarkdown(asString(formatted.reference) ?? ""),
+			// A BibTeX record is not HTML: converting it rewrites italics and
+			// entities, and deletes what sits between "<" and ">".
+			reference:
+				style === BIBTEX_STYLE
+					? (asString(formatted.reference) ?? "")
+					: htmlToMarkdown(asString(formatted.reference) ?? ""),
 			inText: htmlToMarkdown(asString(formatted.inText) ?? ""),
 		},
 	};

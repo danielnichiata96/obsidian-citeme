@@ -82,7 +82,9 @@ export function buildCitationNoteMarkdown(
 	}
 	lines.push(`citeme_paper_id: ${yamlString(paper.id)}`);
 	const bibtexValue = bibtex?.trim();
-	if (bibtexValue) {
+	// The API answers some records with a formatted citation even when asked
+	// for BibTeX; only an entry ("@...") goes into the property.
+	if (bibtexValue?.startsWith("@")) {
 		lines.push(`bibtex: ${yamlString(bibtexValue)}`);
 	}
 	if (paper.abstract) {

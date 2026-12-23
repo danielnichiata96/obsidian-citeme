@@ -118,7 +118,9 @@ export async function searchCitations(
 	}
 
 	return {
-		citations: data.citations.map(normalizeCitationResult),
+		citations: data.citations.map((citation) =>
+			normalizeCitationResult(citation, params.style)
+		),
 		quota,
 	};
 }

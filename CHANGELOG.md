@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- "Include BibTeX in citation notes" setting (off by default): notes created by "Insert as new note" get a `bibtex` property with the paper's BibTeX record. Contributed by @rue-a.
+
 ## [1.2.1] - 2026-12-17
 
 ### Fixed
