@@ -25,7 +25,7 @@ import {
 } from "./src/utils/bibtex";
 import { BIBTEX_STYLE, CITATION_STYLES } from "./src/utils/constants";
 import {
-	insertText,
+	holdPlace,
 	insertCitation,
 	type InsertFormat,
 } from "./src/utils/formatter";
@@ -277,12 +277,19 @@ export default class CiteMePlugin extends Plugin {
 		new Notice(`Inserted: ${result.paper.title}`);
 	}
 
-	/** The file first: a key in the note without its entry cites nothing. */
+	/**
+	 * The file first: a key in the note without its entry cites nothing. The
+	 * note stays editable while the file is written, and its pane, which keeps
+	 * its editor, can open another note.
+	 */
 	private async insertCitationKey(
 		editor: Editor,
 		result: CitationResult,
 		replaceSelection: boolean
 	): Promise<void> {
+		const pane = this.app.workspace.activeEditor;
+		const note = pane?.file;
+		const insert = holdPlace(editor, replaceSelection);
 		const path = normalizePath(this.settings.bibFilePath);
 		let entry: BibtexAddition | null;
 		try {
@@ -299,7 +306,13 @@ export default class CiteMePlugin extends Plugin {
 			);
 			return;
 		}
-		insertText(editor, pandocCitation(entry.key), replaceSelection);
+		const citation = pandocCitation(entry.key);
+		if (pane?.file !== note || !insert(citation)) {
+			new Notice(
+				`The note changed while CiteMe wrote ${path}, so nothing was inserted. To cite the work, type ${citation}.`
+			);
+			return;
+		}
 		new Notice(
 			entry.added
 				? `Inserted ${entry.key} and added it to ${path}`

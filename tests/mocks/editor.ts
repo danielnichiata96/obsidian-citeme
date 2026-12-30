@@ -84,6 +84,17 @@ export function fakeEditor(marked = "") {
 		editor: editor as unknown as Editor,
 		text: () => text,
 		undoSteps: () => undoSteps,
+		/** Select the first occurrence of these words. */
+		select: (words: string) => {
+			from = text.indexOf(words);
+			if (from === -1) throw new Error(`"${words}" is not in the note`);
+			to = from + words.length;
+		},
+		/** Open another note in the same pane, which keeps its editor. */
+		openNote: (other: string) => {
+			text = other;
+			from = to = 0;
+		},
 		/** Keep typing where the insertion left the cursor. */
 		type: (typed: string) => {
 			text = text.slice(0, from) + typed + text.slice(to);

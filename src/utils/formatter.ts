@@ -135,6 +135,62 @@ export function insertText(
 	editor.setCursor(editor.offsetToPos(cursor));
 }
 
+/**
+ * Keep the place of a citation while its text is still being made. The
+ * function it returns inserts the text there, wherever the cursor is by then
+ * and whatever was typed elsewhere in the note. If the place itself changed,
+ * it inserts nothing and returns false.
+ */
+export function holdPlace(
+	editor: Editor,
+	replaceSelection = false
+): (text: string) => boolean {
+	const before = editor.getValue();
+	const place = targetRange(editor, replaceSelection);
+	const cursor = editor.posToOffset(editor.getCursor("to"));
+
+	return (text) => {
+		const now = editor.getValue();
+		const shift = shiftOf(place, before, now);
+		if (shift === null) return false;
+		const stayed =
+			editor.posToOffset(editor.getCursor("to")) === cursor + shift;
+		editor.transaction({
+			changes: [
+				{
+					from: editor.offsetToPos(place.from + shift),
+					to: editor.offsetToPos(place.to + shift),
+					text,
+				},
+			],
+		});
+		if (stayed) {
+			editor.setCursor(
+				editor.offsetToPos(place.from + shift + text.length)
+			);
+		}
+		return true;
+	};
+}
+
+/** How far a range moved when a text was edited, or null if it was itself. */
+function shiftOf(range: Range, before: string, now: string): number | null {
+	const most = Math.min(before.length, now.length);
+	let start = 0;
+	while (start < most && before[start] === now[start]) start++;
+	if (range.to <= start) return 0;
+	let same = 0;
+	while (
+		same < most - start &&
+		before[before.length - 1 - same] === now[now.length - 1 - same]
+	) {
+		same++;
+	}
+	return range.from >= before.length - same
+		? now.length - before.length
+		: null;
+}
+
 /** The selected words without the spaces around them, or the cursor. */
 function targetRange(editor: Editor, replaceSelection: boolean): Range {
 	const to = editor.posToOffset(editor.getCursor("to"));
