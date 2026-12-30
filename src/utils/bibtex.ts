@@ -36,10 +36,12 @@ export function addBibtexEntry(
 	if (!isBibtexRecord(record)) return null;
 	const text = record.trim();
 	const [entry] = readEntries(text);
-	if (!entry.key) return null;
 
 	const entries = readEntries(file);
-	const listed = entries.find((other) => isSameWork(other, entry));
+	// A DOI is certain, so it goes before an entry that only looks the same.
+	const listed =
+		entries.find((other) => entry.doi && other.doi === entry.doi) ??
+		entries.find((other) => isSameWork(other, entry));
 	if (listed) return { key: listed.key, added: false, file };
 
 	const key = freeKey(
@@ -56,16 +58,20 @@ export function addBibtexEntry(
 	};
 }
 
+/** Entries that describe no work. */
+const NO_WORK = /^(?:comment|string|preamble)$/i;
+
 /**
- * Whether the text is one whole BibTeX entry. The API has sent a formatted
- * citation for some works even when asked for BibTeX.
+ * Whether the text is one whole BibTeX entry of a work, with a key. The API
+ * has sent a formatted citation for some works even when asked for BibTeX.
  */
 export function isBibtexRecord(text: string): boolean {
 	const record = text.trim();
-	const open = /^@[a-z]+\s*\{/i.exec(record);
+	const start = /^@([a-z]+)\s*\{\s*[^\s,{}=]+\s*,/i.exec(record);
 	return (
-		open !== null &&
-		closingBrace(record, open[0].length) === record.length - 1
+		start !== null &&
+		!NO_WORK.test(start[1]) &&
+		closingBrace(record, record.indexOf("{") + 1) === record.length - 1
 	);
 }
 
@@ -81,13 +87,14 @@ export function pandocCitation(key: string): string {
 	return isBare ? `[@${key}]` : `[@{${key}}]`;
 }
 
+/** The same title, year and author. With the same key, one may be missing. */
 function isSameWork(a: BibtexEntry, b: BibtexEntry): boolean {
 	if (a.doi && b.doi) return a.doi === b.doi;
 	if (!a.title || a.title !== b.title) return false;
-	return (
-		a.key.toLowerCase() === b.key.toLowerCase() ||
-		(a.year === b.year && a.surname === b.surname)
-	);
+	const hasSameKey = a.key.toLowerCase() === b.key.toLowerCase();
+	const agree = (x: string, y: string) =>
+		x === y || (hasSameKey && (!x || !y));
+	return agree(a.year, b.year) && agree(a.surname, b.surname);
 }
 
 function freeKey(key: string, taken: Set<string>): string {
@@ -100,17 +107,20 @@ function freeKey(key: string, taken: Set<string>): string {
 
 function readEntries(file: string): BibtexEntry[] {
 	const entries: BibtexEntry[] = [];
-	const start = /@\s*([a-z]+)\s*\{/gi;
+	const start = /@\s*([a-z]+)\s*([{(])/gi;
 	let match: RegExpExecArray | null;
 	while ((match = start.exec(file))) {
 		const from = start.lastIndex;
-		let end = closingBrace(file, from);
+		let end =
+			match[2] === "{"
+				? closingBrace(file, from)
+				: closingParenthesis(file, from);
 		if (end === -1) {
 			// Left open: it reaches to the next line that starts an entry.
-			const next = file.slice(from).search(/\n\s*@\s*[a-z]+\s*\{/i);
+			const next = file.slice(from).search(/\n\s*@\s*[a-z]+\s*[{(]/i);
 			end = next === -1 ? file.length : from + next;
 		}
-		if (!/^(?:comment|string|preamble)$/i.test(match[1])) {
+		if (!NO_WORK.test(match[1])) {
 			entries.push(readEntry(file.slice(from, end)));
 		}
 		start.lastIndex = end;
@@ -175,6 +185,20 @@ function closingBrace(text: string, from: number): number {
 		if (text[i] === "\\") i++;
 		else if (text[i] === "{") depth++;
 		else if (text[i] === "}" && --depth === 0) return i;
+	}
+	return -1;
+}
+
+/** Where an entry in parentheses ends, or -1: values may have some too. */
+function closingParenthesis(text: string, from: number): number {
+	let isQuoted = false;
+	for (let i = from; i < text.length; i++) {
+		if (text[i] === "\\") i++;
+		else if (text[i] === '"') isQuoted = !isQuoted;
+		else if (text[i] === "{") {
+			i = closingBrace(text, i + 1);
+			if (i === -1) return -1;
+		} else if (text[i] === ")" && !isQuoted) return i;
 	}
 	return -1;
 }

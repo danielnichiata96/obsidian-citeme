@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { addBibtexEntry, pandocCitation } from "../../src/utils/bibtex";
+import {
+	addBibtexEntry,
+	isBibtexRecord,
+	pandocCitation,
+} from "../../src/utils/bibtex";
 
 /** Records as the CiteMe API writes them. */
 const prospect = `@article{kahneman1979,
@@ -122,6 +126,50 @@ describe("addBibtexEntry", () => {
 		});
 	});
 
+	it("prefers the entry with the work's DOI to an earlier one with its title", () => {
+		const noDoi =
+			"@article{first, author = {Kahneman, Daniel}, title = {Prospect Theory: An Analysis of Decision under Risk}, year = 1979}";
+		const withDoi =
+			"@article{second, title = {Prospect}, doi = {10.2307/1914185}}";
+		expect(add(`${noDoi}\n${withDoi}\n`, prospect)).toMatchObject({
+			key: "second",
+			added: false,
+		});
+	});
+
+	it.each([
+		["author", "author = {Smith, Zoe}, year = {1979}"],
+		["year", "author = {Kahneman, Daniel}, year = {1984}"],
+	])(
+		"tells apart two works with the same key and title but another %s",
+		(_field, fields) => {
+			const other = `@article{kahneman1979, title = {Intuitive prediction: Biases and corrective procedures}, ${fields}}`;
+			expect(add(other, intuitive)).toMatchObject({
+				key: "kahneman1979b",
+				added: true,
+			});
+		}
+	);
+
+	it("takes an entry with the same key and title for the work when it has no author or year", () => {
+		const bare =
+			"@article{kahneman1979, title = {Intuitive prediction: Biases and corrective procedures}}";
+		expect(add(bare, intuitive).added).toBe(false);
+	});
+
+	it("reads entries in parentheses, which BibTeX allows too", () => {
+		const own = `@article(kahneman1979, title = {Other})
+@book ( KT79, title = {A (b) c)}, note = "a :) in quotes", doi = {10.2307/1914185} )
+@string(tims = "TIMS")
+`;
+		expect(add(own, prospect)).toEqual({
+			key: "KT79",
+			added: false,
+			file: own,
+		});
+		expect(add(own, intuitive).key).toBe("kahneman1979b");
+	});
+
 	it("reads past braces in fields, comments and an entry left open", () => {
 		const file = [
 			"@comment{creswell2017, @book{creswell2017, title={old}}}",
@@ -161,6 +209,30 @@ describe("addBibtexEntry", () => {
 	])("refuses an answer that is not a record: %j", (answer) => {
 		// The API has sent a formatted citation for some works.
 		expect(addBibtexEntry("", answer)).toBeNull();
+	});
+});
+
+describe("isBibtexRecord", () => {
+	it("knows the records of the API", () => {
+		for (const record of [prospect, intuitive, creswell]) {
+			expect(isBibtexRecord(record)).toBe(true);
+			expect(isBibtexRecord(`\n${record}\n`)).toBe(true);
+		}
+	});
+
+	it.each([
+		["without fields or a comma", "@article{key}"],
+		["without a key", "@article{, title = {X}}"],
+		["whose key is a field", "@article{title = {X}, year = 1}"],
+		["that is a comment", "@comment{key, title = {X}}"],
+		["that defines a string", "@string{key, x = {X}}"],
+		["that is a preamble", "@Preamble{key, x}"],
+		["left open", "@article{key, title = {X}"],
+		["followed by another", "@article{a, x = 1}\n@article{b, x = 1}"],
+		["that is a formatted citation", "Smith, J. (2020). Title."],
+	])("refuses one %s, and the file stays as it is", (_case, record) => {
+		expect(isBibtexRecord(record)).toBe(false);
+		expect(addBibtexEntry("", record)).toBeNull();
 	});
 });
 
