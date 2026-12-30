@@ -97,10 +97,18 @@ export function blankOut(note: string, ranges: Range[]): string {
 
 /** Take the blanks out again, and the marks and spaces they leave alone. */
 export function dropBlanks(text: string): string {
-	return text
+	const parts = text
 		.replace(/^[ \t>]*(?:(?:[-*+]|\d+[.)])[ \t]+)?\f[ \t\f]*$/gm, "")
-		.replace(/[ \t]*\f+/g, "")
-		.trim();
+		.split(/\f+/);
+	const last = parts.pop() ?? "";
+	return (parts.map(withoutEndSpaces).join("") + last).trim();
+}
+
+/** `/[ \t]+$/` would look for the end from every space of a long row. */
+function withoutEndSpaces(text: string): string {
+	let end = text.length;
+	while (text[end - 1] === " " || text[end - 1] === "\t") end--;
+	return text.slice(0, end);
 }
 
 interface Line extends Range {

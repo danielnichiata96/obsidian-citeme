@@ -302,6 +302,16 @@ describe("text the note hides", () => {
 		expect(performance.now() - start).toBeLessThan(3000);
 	});
 
+	it("comes out at once from a line padded with spaces", () => {
+		// Looking for a comment behind each space took 30 seconds here.
+		const row = `| a |${" ".repeat(100_000)}| b |`;
+		const start = performance.now();
+		expect(visibleText(`${row} %%x%%\nend`, 0, row.length + 10)).toBe(
+			`${row}\nend`
+		);
+		expect(performance.now() - start).toBeLessThan(1000);
+	});
+
 	it("is cut out of a selection too, wherever the selection starts", () => {
 		const select = (marked: string) => {
 			const from = marked.indexOf("⟦");
