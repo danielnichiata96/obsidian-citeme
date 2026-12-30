@@ -109,7 +109,7 @@ export class CiteMeSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName("Add to references section")
 			.setDesc(
-				"Automatically append full citation to a references section"
+				"With the in-text format, also add the full reference to the references section"
 			)
 			.addToggle((toggle) => {
 				toggle
@@ -143,7 +143,7 @@ export class CiteMeSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName("References heading")
 			.setDesc(
-				"Heading used for the references section (e.g. ## References)"
+				"Heading for a new references section. A list the note already has is found at any level, also as Bibliography, Works cited, Referências or similar."
 			)
 			.addText((text) => {
 				text.setPlaceholder("## References")

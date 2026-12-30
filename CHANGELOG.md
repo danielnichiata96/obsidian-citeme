@@ -10,6 +10,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - "Include BibTeX in citation notes" setting (off by default): notes created by "Insert as new note" get a `bibtex` property with the paper's BibTeX record. Contributed by @rue-a.
 
+### Changed
+- A new install puts the in-text citation at the cursor and the full reference under References. Your saved insert format stays as it is; if you never changed a setting, you get the new default.
+- "Search citation for selected text" puts the citation in place of the selected words. Before, it glued the citation to them.
+- One undo takes back a whole insertion, including the entry added under References.
+
+### Fixed
+- The search box says "Searching…" while it searches. Before, it said "No results found." until the results came. A search that failed says so, and shows the reason in words instead of raw JSON.
+- The plugin finds the reference list your note already has under any heading level and under usual names such as Bibliography, Works cited, Referências, Bibliografia or Literaturverzeichnis, for inserting and for "Check references in this note". Before, it added a second section.
+- A work is listed once also when its DOI is printed as a link, or when the style or the book has no DOI (matched by title, year and first author).
+- The list is sorted without regard to accents, italics and quotation marks: Álvarez comes before Braun, not after Zimmerman.
+- Footnotes at the end of the note stay below the reference list.
+- After "Search by DOI", Enter inserts the citation. Before, it opened the DOI in the browser.
+
 ## [1.2.1] - 2026-12-17
 
 ### Fixed

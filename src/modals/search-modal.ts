@@ -3,7 +3,10 @@ import { CitationResult, searchCitations } from "../api";
 import type { QuotaInfo } from "../utils/access";
 import { formatAuthorList } from "../utils/citation-result";
 import { SEARCH_DEBOUNCE_MS } from "../utils/constants";
-import type { CiteMeSettings, InsertFormat } from "../utils/settings-migration";
+import type { CiteMeSettings } from "../utils/settings-migration";
+
+const MIN_QUERY_LENGTH = 3;
+const QUERY_HINT = "Type a title, an author and year, or a DOI.";
 
 export class CiteMeSearchModal extends SuggestModal<CitationResult> {
 	private settings: CiteMeSettings;
@@ -14,7 +17,6 @@ export class CiteMeSearchModal extends SuggestModal<CitationResult> {
 	private lastResults: CitationResult[] = [];
 	private pendingResolve: ((results: CitationResult[]) => void) | null = null;
 	private initialQuery: string;
-	private formatOverride: InsertFormat | null;
 	private styleOverride: string | null;
 	private currentRequestId = 0;
 
@@ -25,7 +27,6 @@ export class CiteMeSearchModal extends SuggestModal<CitationResult> {
 		onQuotaUpdate: (quota: QuotaInfo) => void,
 		onApiError: (error: unknown) => void,
 		initialQuery?: string,
-		formatOverride?: InsertFormat,
 		styleOverride?: string
 	) {
 		super(app);
@@ -34,9 +35,9 @@ export class CiteMeSearchModal extends SuggestModal<CitationResult> {
 		this.onQuotaUpdate = onQuotaUpdate;
 		this.onApiError = onApiError;
 		this.initialQuery = initialQuery || "";
-		this.formatOverride = formatOverride || null;
 		this.styleOverride = styleOverride || null;
 
+		this.emptyStateText = QUERY_HINT;
 		this.setPlaceholder("Search academic citations...");
 		this.setInstructions([
 			{ command: "Type", purpose: "to search papers" },
@@ -57,7 +58,8 @@ export class CiteMeSearchModal extends SuggestModal<CitationResult> {
 	getSuggestions(
 		query: string
 	): CitationResult[] | Promise<CitationResult[]> {
-		if (!query || query.length < 3) {
+		if (query.trim().length < MIN_QUERY_LENGTH) {
+			this.emptyStateText = QUERY_HINT;
 			this.currentRequestId++;
 			if (this.debounceTimer) {
 				window.clearTimeout(this.debounceTimer);
@@ -72,6 +74,7 @@ export class CiteMeSearchModal extends SuggestModal<CitationResult> {
 		}
 
 		const style = this.styleOverride ?? this.settings.defaultStyle;
+		this.showSearching();
 
 		return new Promise((resolve) => {
 			if (this.debounceTimer) {
@@ -104,6 +107,7 @@ export class CiteMeSearchModal extends SuggestModal<CitationResult> {
 						}
 
 						this.onQuotaUpdate(response.quota);
+						this.emptyStateText = `No results for "${query.trim()}".`;
 						this.lastResults = response.citations;
 						this.pendingResolve = null;
 						resolve(this.lastResults);
@@ -114,6 +118,8 @@ export class CiteMeSearchModal extends SuggestModal<CitationResult> {
 						}
 
 						this.pendingResolve = null;
+						this.emptyStateText =
+							"The search failed. Edit the text to try again.";
 						this.onApiError(error);
 						this.lastResults = [];
 						resolve([]);
@@ -121,6 +127,16 @@ export class CiteMeSearchModal extends SuggestModal<CitationResult> {
 				})();
 			}, SEARCH_DEBOUNCE_MS);
 		});
+	}
+
+	/**
+	 * Obsidian shows `emptyStateText` only for an empty answer, and leaves the
+	 * previous state up while one is pending. Without this the box says "No
+	 * results found." during every search.
+	 */
+	private showSearching(): void {
+		this.emptyStateText = "Searching…";
+		this.onNoSuggestion();
 	}
 
 	renderSuggestion(result: CitationResult, el: HTMLElement): void {
@@ -167,10 +183,6 @@ export class CiteMeSearchModal extends SuggestModal<CitationResult> {
 
 	onChooseSuggestion(result: CitationResult): void {
 		this.onChoose(result);
-	}
-
-	getFormatOverride(): InsertFormat | null {
-		return this.formatOverride;
 	}
 
 	onClose(): void {

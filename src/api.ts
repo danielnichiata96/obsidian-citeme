@@ -276,7 +276,13 @@ function extractApiErrorMessage(body: string): string | null {
 
 	try {
 		const json = JSON.parse(body) as Record<string, unknown>;
-		const candidates = [json.message, json.error, json.detail];
+		const error = json.error as { message?: unknown } | null | undefined;
+		const candidates = [
+			error?.message,
+			json.message,
+			json.error,
+			json.detail,
+		];
 
 		for (const candidate of candidates) {
 			if (typeof candidate === "string" && candidate.trim()) {

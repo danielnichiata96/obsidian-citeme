@@ -12,7 +12,7 @@ import {
 	type QuotaInfo,
 } from "./src/utils/access";
 import { BIBTEX_STYLE } from "./src/utils/constants";
-import { insertCitation, InsertFormat } from "./src/utils/formatter";
+import { insertCitation, type InsertFormat } from "./src/utils/formatter";
 import {
 	buildCitationNoteMarkdown,
 	suggestCitationNoteBaseName,
@@ -46,7 +46,7 @@ export default class CiteMePlugin extends Plugin {
 			id: "insert-intext-citation",
 			name: "Insert citation (in-text)",
 			editorCallback: (editor: Editor) => {
-				this.openSearchModal(editor, undefined, "inText");
+				this.openSearchModal(editor, { format: "inText" });
 			},
 		});
 
@@ -75,7 +75,7 @@ export default class CiteMePlugin extends Plugin {
 					new Notice("No text selected");
 					return;
 				}
-				this.openSearchModal(editor, selection);
+				this.openSearchModal(editor, { selection });
 			},
 		});
 
@@ -104,7 +104,7 @@ export default class CiteMePlugin extends Plugin {
 						item.setTitle("Search citation for selected text")
 							.setIcon("book-open")
 							.onClick(() => {
-								this.openSearchModal(editor, selection);
+								this.openSearchModal(editor, { selection });
 							});
 					});
 					menu.addItem((item) => {
@@ -129,28 +129,30 @@ export default class CiteMePlugin extends Plugin {
 		this.addSettingTab(new CiteMeSettingTab(this.app, this));
 	}
 
+	/** Search for the selected text, or for what the user types. */
 	private openSearchModal(
 		editor: Editor,
-		initialQuery?: string,
-		formatOverride?: InsertFormat
+		{
+			selection,
+			format,
+		}: { selection?: string; format?: InsertFormat } = {}
 	): void {
-		const modal = new CiteMeSearchModal(
+		new CiteMeSearchModal(
 			this.app,
 			this.settings,
 			(result: CitationResult) => {
-				const format =
-					modal.getFormatOverride() || this.settings.insertFormat;
-				this.handleCitationChoice(editor, result, format);
+				this.handleCitationChoice(editor, result, {
+					format: format ?? this.settings.insertFormat,
+					replaceSelection: selection !== undefined,
+				});
 			},
 			(quota) => this.updateQuotaInfo(quota),
 			(error) => this.handleApiError(error),
-			initialQuery,
-			formatOverride
-		);
-		modal.open();
+			selection
+		).open();
 	}
 
-	private openSearchModalForNewNote(initialQuery?: string): void {
+	private openSearchModalForNewNote(): void {
 		new CiteMeSearchModal(
 			this.app,
 			this.settings,
@@ -159,7 +161,6 @@ export default class CiteMePlugin extends Plugin {
 			},
 			(quota) => this.updateQuotaInfo(quota),
 			(error) => this.handleApiError(error),
-			initialQuery,
 			undefined,
 			this.settings.includeBibtexInNote ? BIBTEX_STYLE : undefined
 		).open();
@@ -193,11 +194,9 @@ export default class CiteMePlugin extends Plugin {
 			this.settings,
 			(result: CitationResult) => {
 				new CiteMeResultModal(this.app, result, (chosen) => {
-					this.handleCitationChoice(
-						editor,
-						chosen,
-						this.settings.insertFormat
-					);
+					this.handleCitationChoice(editor, chosen, {
+						format: this.settings.insertFormat,
+					});
 				}).open();
 			},
 			(quota) => this.updateQuotaInfo(quota),
@@ -208,15 +207,13 @@ export default class CiteMePlugin extends Plugin {
 	private handleCitationChoice(
 		editor: Editor,
 		result: CitationResult,
-		format: InsertFormat
+		how: { format: InsertFormat; replaceSelection?: boolean }
 	): void {
-		insertCitation(
-			editor,
-			result,
-			format,
-			this.settings.addToReferencesSection,
-			this.settings.referencesHeading
-		);
+		insertCitation(editor, result, {
+			...how,
+			addToReferences: this.settings.addToReferencesSection,
+			referencesHeading: this.settings.referencesHeading,
+		});
 		new Notice(`Inserted: ${result.paper.title}`);
 	}
 

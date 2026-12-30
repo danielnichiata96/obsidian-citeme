@@ -1,5 +1,9 @@
 import { CITEME_TOKEN_PLACE } from "./constants";
-import { findHeadingIndex, findSectionEnd } from "./formatter";
+import {
+	findReferencesHeading,
+	findSectionEnd,
+	footnoteLines,
+} from "./note-structure";
 
 /**
  * Client side of CiteMe's reference checker (POST /api/v1/reference-check).
@@ -183,41 +187,28 @@ export function countVerdicts(references: CheckedReference[]): {
 	return counts;
 }
 
-/** The entries under the References heading, or null when there are none. */
+/**
+ * The entries under the note's reference list, or null when there are none.
+ * Footnotes often close a note, inside its last section, and are not
+ * references.
+ */
 export function extractReferencesForCheck(
 	content: string,
 	heading: string
 ): string | null {
 	const lines = content.split("\n");
-	const headingIndex = findHeadingIndex(lines, heading.trim());
+	const headingIndex = findReferencesHeading(lines, heading);
 	if (headingIndex === -1) return null;
 	const sectionEnd = findSectionEnd(lines, headingIndex);
-	const text = withoutFootnotes(lines.slice(headingIndex + 1, sectionEnd))
+	const footnotes = footnoteLines(lines);
+	const text = lines
+		.filter(
+			(_line, index) =>
+				index > headingIndex && index < sectionEnd && !footnotes[index]
+		)
 		.join("\n")
 		.trim();
 	return text || null;
-}
-
-/**
- * Footnote definitions often sit at the very end of a note, inside the last
- * section, and they are not references. A definition continues on indented
- * lines, across blank lines, until the next line that is not indented.
- */
-function withoutFootnotes(lines: string[]): string[] {
-	const kept: string[] = [];
-	let inFootnote = false;
-	for (const line of lines) {
-		if (/^ {0,3}\[\^[^\]]+\]:/.test(line)) {
-			inFootnote = true;
-			continue;
-		}
-		if (inFootnote && (line.trim() === "" || /^(\t| {2,})/.test(line))) {
-			continue;
-		}
-		inFootnote = false;
-		kept.push(line);
-	}
-	return kept;
 }
 
 export function normalizeReferenceCheckResponse(json: unknown): {

@@ -85,15 +85,15 @@ export const SOURCE_TYPES: Record<string, string> = {
 };
 
 export const INSERT_FORMATS: Record<string, string> = {
-	bibliography: "Full bibliography entry",
-	inText: "In-text citation",
 	both: "In-text at cursor + bibliography in References",
+	inText: "In-text citation",
+	bibliography: "Full bibliography entry at the cursor",
 };
 
 export const DEFAULT_SETTINGS = {
 	defaultStyle: "apa",
 	defaultLimit: 5,
-	insertFormat: "bibliography" as const,
+	insertFormat: "both" as const,
 	addToReferencesSection: true,
 	referencesHeading: "## References",
 	citationNotesFolder: "CiteMe",

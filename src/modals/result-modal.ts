@@ -80,6 +80,9 @@ export class CiteMeResultModal extends Modal {
 			this.onInsert(this.result);
 			this.close();
 		});
+		// Obsidian focuses the first focusable element once this returns: the
+		// DOI link, so Enter opened the browser instead of inserting.
+		window.setTimeout(() => insertBtn.focus(), 0);
 	}
 
 	onClose(): void {

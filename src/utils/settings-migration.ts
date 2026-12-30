@@ -20,6 +20,8 @@ export interface CiteMeSettings {
 /**
  * Merge saved plugin data over the defaults and repair values an older
  * version could have saved:
+ * - Saved settings without an insert mode keep "bibliography", the default
+ *   until 1.2.1. Only a new install gets the current default.
  * - `inTextNarrative` (1.0.0) never worked — the API has no narrative form.
  * - A style the API no longer offers falls back to the default.
  */
@@ -27,7 +29,10 @@ export function normalizeSettings(saved: unknown): CiteMeSettings {
 	const settings: CiteMeSettings = {
 		...DEFAULT_SETTINGS,
 		...(saved && typeof saved === "object"
-			? (saved as Partial<CiteMeSettings>)
+			? {
+					insertFormat: "bibliography",
+					...(saved as Partial<CiteMeSettings>),
+				}
 			: {}),
 	};
 

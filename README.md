@@ -8,9 +8,9 @@ Search scholarly databases, insert formatted citations, and check whether the re
 
 - **Instant search** - Search millions of academic papers without leaving Obsidian
 - **60 citation styles** - APA, MLA, Chicago, Harvard, IEEE, Vancouver, ABNT, and more, all available without an account
-- **Smart insertion** - Insert in-text citations, full bibliography entries, or both
+- **Smart insertion** - Insert in-text citations, full bibliography entries, or both, and take an insertion back with one undo
 - **References management** - Automatically builds and maintains a References section in your notes
-- **Duplicate detection** - Prevents adding the same citation twice (checks by DOI and text)
+- **Duplicate detection** - Lists a work once, matched by its DOI or by title, year and author
 - **Reference check** - Checks the references in a note against scholarly databases and marks each one found, to review, or not found
 - **DOI lookup** - Search directly by DOI for precise results
 - **Usage visibility** - Shows your searches in the last 24 hours in the Obsidian status bar
@@ -43,15 +43,15 @@ Copy `main.js`, `manifest.json`, and `styles.css` to your vault at `.obsidian/pl
 
 - **Command palette**: Open command palette (Cmd/Ctrl+P) and type "Search citations"
 - **Ribbon icon**: Click the book icon in the left sidebar
-- **Right-click menu**: Select text, right-click, and choose "Search citation for selected text"
+- **Right-click menu**: Select text, right-click, and choose "Search citation for selected text". The citation takes the place of the selected words; undo brings them back
 
 ### Insert Modes
 
 | Mode | What it inserts |
 |------|----------------|
-| **Bibliography** | Full formatted citation at cursor position, with italics as Markdown |
+| **Both** (default) | In-text at cursor + full citation in References section |
 | **In-text** | The style's in-text citation, e.g., `(Vaswani et al., 2017)` |
-| **Both** | In-text at cursor + full citation in References section |
+| **Bibliography** | Full formatted citation at cursor position, with italics as Markdown |
 
 ![An in-text citation in the note and the full entries under References](https://raw.githubusercontent.com/danielnichiata96/obsidian-citeme/main/docs/screenshots/insert-and-references.png)
 
@@ -89,10 +89,10 @@ Use "Search by DOI" from the command palette to find a paper by its DOI. This op
 
 ### References Section
 
-When enabled (default), the plugin automatically:
-1. Finds or creates a `## References` heading in your note
-2. Appends full bibliography entries alphabetically
-3. Skips duplicates (matched by DOI or exact text)
+In the default insert mode, the plugin:
+1. Finds your note's reference list under `References`, `Bibliography`, `Works cited`, `Referências`, `Bibliografia` or a similar heading, at any level, or creates a `## References` section
+2. Adds the full reference in alphabetical order; accents, italics and quotation marks do not change the order
+3. Skips a work that is already listed, matched by its DOI, also inside a link, or by title, year and first author
 
 ## Settings
 
@@ -101,11 +101,11 @@ When enabled (default), the plugin automatically:
 | CiteMe on the web | Link | Opens citeme.app (library, reference checking, exports) |
 | Citation style | APA | Default citation format |
 | Results limit | 5 | Number of search results (1-20) |
-| Insert format | Bibliography | How citations are inserted |
+| Insert format | In-text + References | How citations are inserted |
 | Sort by | Relevance | Result sorting order |
-| Add to References | On | Auto-append to References section |
+| Add to References | On | With the in-text format, also add the full reference to the References section |
 | CiteMe token | Empty | Optional. Reference checks use your CiteMe plan instead of the anonymous limits |
-| References heading | `## References` | Heading text for the references section |
+| References heading | `## References` | Heading for a new references section |
 | Citation notes folder | `CiteMe` | Folder for notes created by "Insert as new note" (nested paths work) |
 | Citation note tag | `CiteMe` | Tag written to the properties of those notes |
 | Include BibTeX in citation notes | Off | Add a `bibtex` property with the paper's BibTeX record to those notes |

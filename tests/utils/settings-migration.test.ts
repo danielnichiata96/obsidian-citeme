@@ -7,6 +7,21 @@ describe("normalizeSettings", () => {
 		expect(normalizeSettings(null)).toEqual(DEFAULT_SETTINGS);
 	});
 
+	it("lists the reference under References by default on a new install", () => {
+		// The old default put the whole reference in the middle of a sentence.
+		expect(normalizeSettings(null).insertFormat).toBe("both");
+	});
+
+	it.each([
+		["saved by an earlier version", { insertFormat: "bibliography" }],
+		["never written by the earliest ones", { defaultStyle: "mla" }],
+	])(
+		"keeps the insert mode of someone with saved settings: %s",
+		(_case, saved) => {
+			expect(normalizeSettings(saved).insertFormat).toBe("bibliography");
+		}
+	);
+
 	it("moves the removed narrative insert mode to in-text", () => {
 		// The API never returned a narrative citation; 1.0.0 inserted nothing.
 		expect(
