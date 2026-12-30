@@ -4,6 +4,7 @@ import {
 	findSectionEnd,
 	footnoteLines,
 } from "./note-structure";
+import { blankOut, dropBlanks, readViews } from "./visible-text";
 
 /**
  * Client side of CiteMe's reference checker (POST /api/v1/reference-check).
@@ -190,13 +191,16 @@ export function countVerdicts(references: CheckedReference[]): {
 /**
  * The entries under the note's reference list, or null when there are none.
  * Footnotes often close a note, inside its last section, and are not
- * references.
+ * references. Neither is code, and what is in a comment stays in the note,
+ * whichever of Obsidian's views hides it.
  */
 export function extractReferencesForCheck(
 	content: string,
 	heading: string
 ): string | null {
-	const lines = content.split("\n");
+	const [first, second] = readViews(content);
+	const hidden = [...first.hidden, ...second.hidden];
+	const lines = blankOut(content, hidden).split("\n");
 	const headingIndex = findReferencesHeading(lines, heading);
 	if (headingIndex === -1) return null;
 	const sectionEnd = findSectionEnd(lines, headingIndex);
@@ -206,9 +210,8 @@ export function extractReferencesForCheck(
 			(_line, index) =>
 				index > headingIndex && index < sectionEnd && !footnotes[index]
 		)
-		.join("\n")
-		.trim();
-	return text || null;
+		.join("\n");
+	return dropBlanks(text) || null;
 }
 
 export function normalizeReferenceCheckResponse(json: unknown): {

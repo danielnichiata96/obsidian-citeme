@@ -176,12 +176,28 @@ export class Notice {
 
 export class Setting {}
 export class App {}
+export class PluginSettingTab {}
+export class MarkdownView {}
+export class Plugin {
+	constructor(
+		readonly app: unknown,
+		readonly manifest: unknown
+	) {}
+}
+export class TFile {
+	constructor(
+		readonly path: string,
+		public content = ""
+	) {}
+}
+export const normalizePath = (path: string) =>
+	path.replace(/[\\/]+/g, "/").replace(/^\/|\/$/g, "");
 
 /** Tests replace this with the response they need. */
 export const network = {
-	respond: async (_url: string): Promise<unknown> => {
+	respond: async (_url: string, _body?: string): Promise<unknown> => {
 		throw new Error("no response set");
 	},
 };
-export const requestUrl = (options: { url: string }) =>
-	network.respond(options.url);
+export const requestUrl = (options: { url: string; body?: string }) =>
+	network.respond(options.url, options.body);

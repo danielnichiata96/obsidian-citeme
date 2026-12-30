@@ -25,8 +25,8 @@ import {
 } from "./src/utils/bibtex";
 import { BIBTEX_STYLE, CITATION_STYLES } from "./src/utils/constants";
 import {
-	insertCitation,
 	insertText,
+	insertCitation,
 	type InsertFormat,
 } from "./src/utils/formatter";
 import {
@@ -38,6 +38,7 @@ import {
 	type CiteMeSettings,
 	normalizeSettings,
 } from "./src/utils/settings-migration";
+import { openComment, visibleText } from "./src/utils/visible-text";
 
 /** Citation keys come from the BibTeX record, the rest from the set style. */
 const styleFor = (format: InsertFormat): string | undefined =>
@@ -45,6 +46,14 @@ const styleFor = (format: InsertFormat): string | undefined =>
 
 const errorMessage = (error: unknown): string =>
 	error instanceof Error ? error.message : String(error);
+
+/** The selected text, without what the note hides. */
+const visibleSelection = (editor: Editor): string =>
+	visibleText(
+		editor.getValue(),
+		editor.posToOffset(editor.getCursor("from")),
+		editor.posToOffset(editor.getCursor("to"))
+	);
 
 export default class CiteMePlugin extends Plugin {
 	settings: CiteMeSettings = normalizeSettings(null);
@@ -93,12 +102,7 @@ export default class CiteMePlugin extends Plugin {
 			id: "search-selected-text",
 			name: "Search citation for selected text",
 			editorCallback: (editor: Editor) => {
-				const selection = editor.getSelection();
-				if (!selection) {
-					new Notice("No text selected");
-					return;
-				}
-				this.openSearchModal(editor, { selection });
+				this.searchSelection(editor);
 			},
 		});
 
@@ -121,13 +125,12 @@ export default class CiteMePlugin extends Plugin {
 
 		this.registerEvent(
 			this.app.workspace.on("editor-menu", (menu, editor) => {
-				const selection = editor.getSelection();
-				if (selection) {
+				if (editor.getSelection()) {
 					menu.addItem((item) => {
 						item.setTitle("Search citation for selected text")
 							.setIcon("book-open")
 							.onClick(() => {
-								this.openSearchModal(editor, { selection });
+								this.searchSelection(editor);
 							});
 					});
 					menu.addItem((item) => {
@@ -150,6 +153,20 @@ export default class CiteMePlugin extends Plugin {
 		);
 
 		this.addSettingTab(new CiteMeSettingTab(this.app, this));
+	}
+
+	private searchSelection(editor: Editor): void {
+		if (!editor.getSelection()) {
+			new Notice("No text selected");
+			return;
+		}
+		const selection = visibleSelection(editor).replace(/\s+/g, " ");
+		if (!selection && editor.getSelection().trim()) {
+			new Notice(
+				"The selected text is in a comment, so it was not sent. Type what to search for."
+			);
+		}
+		this.openSearchModal(editor, { selection });
 	}
 
 	/** Search for the selected text, or for what the user types. */
@@ -195,15 +212,25 @@ export default class CiteMePlugin extends Plugin {
 	/** Check the selection, or the References section when nothing is selected. */
 	private checkReferences(editor: Editor): void {
 		const heading = this.settings.referencesHeading;
-		const text =
-			editor.getSelection().trim() ||
-			extractReferencesForCheck(editor.getValue(), heading);
-		if (!text) {
+		const note = editor.getValue();
+		const isSelection = editor.getSelection().trim() !== "";
+		const text = isSelection
+			? visibleSelection(editor)
+			: extractReferencesForCheck(note, heading);
+		const last = isSelection
+			? editor.posToOffset(editor.getCursor("to"))
+			: note.length;
+		if (openComment(note) < last) {
 			new Notice(
-				`Select the references to check, or add a "${heading}" section to this note.`
+				'A comment mark ("%%" or "<!--") in this note hides all the text below it in one of Obsidian\'s views, so that text was not checked.',
+				10000
 			);
-			return;
+		} else if (!text) {
+			new Notice(
+				`Select the references to check, or add a "${heading}" section to this note. Comments are not checked.`
+			);
 		}
+		if (!text) return;
 
 		const { apiBaseUrl, apiToken } = this.settings;
 		new CiteMeCheckModal(

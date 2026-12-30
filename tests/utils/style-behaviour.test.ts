@@ -183,6 +183,83 @@ describe("numbered styles", () => {
 		expect(note.text()).toContain("Text (1)(3)\n");
 	});
 
+	it("take the number of the entry with the work's DOI over one with its title", () => {
+		const note = open(
+			"New |\n\n## References\n\n[1] Y. LeCun. Deep learning. 2015.\n\n[2] Y. LeCun. Deep nets. doi: 10.1038/nature14539.\n",
+			{ style: "ieee" }
+		);
+		note.cite("lecun");
+		expect(note.text()).toMatch(/^New \[2\]\n/);
+	});
+
+	it("do not read the numbers in code as those of the list", () => {
+		const code =
+			"```\n[7] Y. LeCun. Deep nets. doi: 10.1038/nature14539.\n```";
+		const note = open(`New |\n\n## References\n\n${code}\n`, {
+			style: "ieee",
+		});
+		note.cite("lecun");
+		expect(note.text()).toMatch(/^New \[1\]\n/);
+		expect(note.text()).toContain(code);
+		expect(note.text()).toContain("\n\n[1] Y. LeCun");
+	});
+
+	it("continue the numbers of a list in a callout, below it", () => {
+		const callout =
+			"> [!quote]- My list\n> [2] B. Foo. Bar.\n> [1] A. Foo. Baz.\n> Last read in May.";
+		const note = open(`New |\n\n## References\n\n${callout}\n`, {
+			style: "ieee",
+		});
+		note.cite("lecun");
+		expect(note.text()).toMatch(/^New \[3\]\n/);
+		expect(note.text()).toContain(`${callout}\n\n[3] Y. LeCun`);
+	});
+
+	it("do not take a remark quoted below an entry for a part of it", () => {
+		const note = open(
+			"New |\n\n## References\n\n[1] A. Foo. Bar.\n> Compare doi: 10.1038/nature14539.\n",
+			{ style: "ieee" }
+		);
+		note.cite("lecun");
+		expect(note.text()).toMatch(/^New \[2\]\n/);
+	});
+
+	it.each([
+		["ieee", (n: number) => `[${n}] A. Foo. Bar.`],
+		["vancouver", (n: number) => `${n}. Foo A. Bar.`],
+		["nature", (n: number) => `${n}. Foo, A. Bar.`],
+		["bmj", (n: number) => `${n} Foo A. Bar.`],
+	])("go on after 999 in %s", (style, line) => {
+		const all = Array.from({ length: 999 }, (_, i) => line(i + 1));
+		const lists: Array<[string[], number]> = [
+			[all, 1000],
+			[all.slice(-1), 1000],
+			[[...all, line(1003)], 1004],
+		];
+		for (const [list, next] of lists) {
+			const note = open(
+				`New |\n\n## References\n\n${list.join("\n\n")}\n`,
+				{ style }
+			);
+			note.cite("lecun");
+			note.type(" ");
+			note.cite("creswell");
+			note.type(" ");
+			note.cite("lecun");
+			const numbers = note.text().split("\n")[0].match(/\d+/g);
+			expect(numbers?.map(Number)).toEqual([next, next + 1, next]);
+		}
+	});
+
+	it("do not take a year at the start of an entry for its number", () => {
+		const note = open(
+			"New |\n\n## References\n\n[1] A. Foo. Bar.\n\n[2019] UKSC 41.\n\n2020 Census of Agriculture. Rome.\n\n(2021) Yearbook. Oslo.\n",
+			{ style: "ieee" }
+		);
+		note.cite("lecun");
+		expect(note.text()).toMatch(/^New \[2\]\n/);
+	});
+
 	it("list the work also when the setting is off: the number points to it", () => {
 		const note = open("Text ", {
 			style: "ieee",

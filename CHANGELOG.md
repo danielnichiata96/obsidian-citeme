@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Springer Medizin Psychologie is no longer offered. It numbers an alphabetical list, so each new work would change the numbers already in the text. If you had it selected, the plugin says so once and uses APA.
 
 ### Fixed
+- Comments stay in your note. Text between `%%` marks or in an HTML comment is no longer sent when you check references or search for selected text, and neither are code and math blocks under the References heading. Before, a comment inside the list or the selection was sent along with it. If a comment mark hides the rest of the list, the plugin says that this part was not checked.
 - Numbered styles (IEEE, Vancouver, AMA, Nature and 13 others) count: each new work gets the next number and goes to the end of the list, and a work you cite again keeps its number. Before, every work was number 1. The plugin does not renumber notes written with an earlier version; it continues after the highest number in the list.
 - Footnote styles (Chicago (Note), OSCOLA, Bluebook, MHRA and 8 others) write a real footnote: `[^1]` at the cursor and its text at the end of the note. Before, the whole footnote text went into the sentence.
 - The search box says "Searching…" while it searches. Before, it said "No results found." until the results came. A search that failed says so, and shows the reason in words instead of raw JSON.

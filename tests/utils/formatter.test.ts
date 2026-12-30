@@ -241,9 +241,31 @@ describe("a work that is already listed", () => {
 		]);
 	});
 
+	it.each([
+		"LeCun Y, Bengio Y, Hinton GE: Deep learning. Nature 2015.",
+		"LeCun Y et al: Deep learning. Nature 2015.",
+		"LeCun, Yann ; Hinton, Geoffrey: Deep learning. In: Nature (2015)",
+		"LeCun Y, Hinton G. 2015 Deep learning. Nature 521.",
+		"LeCun, Yann – Deep learning. Nature, 2015.",
+		"Deep learning. LeCun, Y. Nature, 2015.",
+	])("is found in a list written by hand: %s", (line) => {
+		const paper = {
+			...lecun.paper,
+			authors: ["Yann LeCun", "Yoshua Bengio", "Geoffrey E. Hinton"],
+		};
+		const note = insert(listed(line), work(paper, lecun.formatted));
+		expect(entries(note.text())).toEqual([line]);
+	});
+
 	it("is told apart from a longer title and from the same title under another DOI", () => {
-		const longer = "LeCun, Y. (2015). Deep learning for vision. *Nature*.";
-		expect(entries(insert(listed(longer)).text())).toHaveLength(2);
+		for (const title of [
+			"Deep learning for vision",
+			"An introduction to deep learning",
+			"Machine intelligence: Deep learning",
+		]) {
+			const longer = `LeCun, Y. (2015). ${title}. *Nature*.`;
+			expect(entries(insert(listed(longer)).text())).toHaveLength(2);
+		}
 		const twin =
 			"LeCun, Y. (2015). Deep learning. *Science*. https://doi.org/10.1126/other";
 		expect(entries(insert(listed(twin)).text())).toHaveLength(2);
@@ -305,11 +327,136 @@ describe("finding the reference list", () => {
 		["a longer heading", "## References to earlier work"],
 		["a comment in a code block", "```sh\n# References\n```"],
 		["the frontmatter", "---\n# References\n---"],
+		["a comment", "%%\n## References\n%%"],
+		["an HTML comment", "<!--\n## References\n-->"],
+		["a math block", "$$\n# References\n$$"],
+		["indented code", "    # References"],
 	])("does not take %s for the list", (_case, other) => {
 		const text = insert(`${other}\n\nText `).text();
 		expect(text).toContain(
 			`\n\n## References\n\n${lecun.formatted.reference}\n`
 		);
+	});
+});
+
+describe("what is under the heading but not in the list", () => {
+	const under = (block: string) =>
+		insert(`Text |\n\n## References\n\n${block}\n`).text();
+
+	it.each([
+		["code", "```\nAdams, A.\n\nZola, E.\n```"],
+		["code in a list item", "- ```\n  Adams, A.\n\n  Zola, E.\n  ```"],
+		["a comment", "%%\nAdams, A.\n\nZola, E.\n%%"],
+		["an HTML comment", "<!--\nAdams, A.\n\nZola, E.\n-->"],
+		["a math block", "$$\nA\n\nZ\n$$"],
+		["a callout", "> [!note] Mine\n> Adams, A.\n>\n> Zola, E."],
+		["code right below an entry", "Kuhn, T.\n```\na\n\nb\n```"],
+		["math right below an entry", "Kuhn, T.\n$$\na\n\nb\n$$"],
+	])("a reference is never put inside %s", (_what, block) => {
+		const text = under(block);
+		expect(text).toContain(block);
+		expect(text.replace(block, "")).toContain(lecun.formatted.reference);
+	});
+
+	it.each([
+		["code", "```\nLeCun. https://doi.org/10.1038/nature14539\n```"],
+		["a comment", "%% add https://doi.org/10.1038/nature14539 %%"],
+		["an HTML comment", "<!-- https://doi.org/10.1038/nature14539 -->"],
+		["a math block", "$$\n10.1038/nature14539\n$$"],
+	])("a work named only in %s is not listed yet", (_what, block) => {
+		expect(under(block)).toContain(lecun.formatted.reference);
+	});
+
+	it("a work in a callout is listed: the reader sees it there", () => {
+		const note =
+			"## References\n\n> [!quote]- My list\n> LeCun, Y. Deep nets. https://doi.org/10.1038/nature14539\n\nText |";
+		expect(insert(note).text()).toBe(
+			note.replace("|", "(LeCun & Bengio, 2015)")
+		);
+	});
+
+	it("a comment right below an entry stays with it", () => {
+		expect(under("Kuhn, T.\n%% ask Bob %%")).toContain(
+			`Kuhn, T.\n%% ask Bob %%\n\n${lecun.formatted.reference}\n`
+		);
+	});
+
+	it("a remark quoted below an entry stays with it", () => {
+		expect(under("Kuhn, T.\n\n> Very useful.\n\nZola, E.")).toContain(
+			`Kuhn, T.\n\n> Very useful.\n\n${lecun.formatted.reference}\n\nZola, E.`
+		);
+	});
+
+	it.each([
+		["opens on the line of the last entry", "Kuhn, T. %% ask\n\nBob\n%%"],
+		["closes on the line of the next entry", "%% ask\n\nBob\n%% Zola, E."],
+	])("a comment that %s stays whole", (_case, block) => {
+		const text = under(block);
+		const comment = block.slice(
+			block.indexOf("%%"),
+			block.lastIndexOf("%%") + 2
+		);
+		expect(text).toContain(comment);
+		expect(text.replace(comment, "")).toContain(
+			`\n\n${lecun.formatted.reference}\n`
+		);
+	});
+});
+
+describe("a note with a comment that is never closed", () => {
+	const reference = lecun.formatted.reference;
+
+	it.each([
+		["comment", "%%\nscratch"],
+		["HTML comment", "<!--\nscratch"],
+		["code block", "```\nscratch"],
+		["HTML comment in a list item", "- <!--\n  scratch"],
+	])("gets its list above the %s, and only one", (_kind, scratch) => {
+		const first = insert(`Text |\n\n${scratch}`).text();
+		expect(first).toBe(
+			`Text (LeCun & Bengio, 2015)\n\n## References\n\n${reference}\n\n${scratch}`
+		);
+		const second = insert(`Again | ${first}`, entry("Zola, E.")).text();
+		expect(second).toContain(`${reference}\n\nZola, E.\n\n${scratch}`);
+		expect(second.match(/## References/g)).toHaveLength(1);
+		const list = `## References\n\nAdams, A.`;
+		expect(insert(`Text |\n\n${list}\n${scratch}`).text()).toContain(
+			`${list}\n\n${reference}\n\n${scratch}`
+		);
+	});
+
+	it.each([
+		["comment in a callout", "> Adams, A.\n> %% ask"],
+		["comment in a list item", "- Adams, A.\n  %% ask"],
+		["code block in a callout", "> ```\n> Adams, A."],
+	])("goes on below what holds it when it is a %s", (_kind, block) => {
+		expect(
+			insert(`Text |\n\n## References\n\n${block}\n\nKuhn, T.\n`).text()
+		).toContain(`${block}\n\nKuhn, T.\n\n${reference}\n`);
+	});
+
+	it("still has its list when the marks are a slip in the text", () => {
+		const text = insert(
+			"Growth of 50%% a year |\n\n## References\n\nAdams, A.\n"
+		).text();
+		expect(text).toContain(`Adams, A.\n\n${reference}\n`);
+		expect(text.match(/## References/g)).toHaveLength(1);
+	});
+
+	it("keeps the line whole on which a mark opens", () => {
+		// The code below is what leaves the reading view open too.
+		const list = "Adams, A. Growth of 5%% a year.\n\n```\nscratch";
+		expect(insert(`Text |\n\n## References\n\n${list}`).text()).toContain(
+			`Adams, A. Growth of 5%% a year.\n\n${reference}\n\n\`\`\`\nscratch`
+		);
+	});
+
+	it("still has its list when only the reading view leaves it open", () => {
+		const text = insert(
+			"Idea %%for\nlater\n%% |\n\n## References\n\nAdams, A.\n"
+		).text();
+		expect(text).toContain(`Adams, A.\n\n${reference}\n`);
+		expect(text.match(/## References/g)).toHaveLength(1);
 	});
 });
 

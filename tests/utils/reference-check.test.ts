@@ -13,6 +13,7 @@ import {
 	normalizeReferenceCheckResponse,
 	type CheckedReference,
 } from "../../src/utils/reference-check";
+import { visibleText } from "../../src/utils/visible-text";
 import { loadSaasContract } from "../contracts/saas-contract-source";
 
 const saasContract = loadSaasContract();
@@ -197,6 +198,132 @@ describe("extractReferencesForCheck", () => {
 		expect(
 			extractReferencesForCheck("## References\n\n## Notes\nx", "## References")
 		).toBeNull();
+	});
+});
+
+describe("text the note hides", () => {
+	const doe = "Doe, J. (2020). A title. Journal.";
+	const roe = "Roe, R. (2021). Another title. Journal.";
+	const extract = (note: string) =>
+		extractReferencesForCheck(note, "## References");
+
+	// Every note here was rendered in Obsidian 1.13.7 and 1.16.2. The editor
+	// greys out more than the reading view hides, and nothing that either of
+	// them hides may be sent.
+	it.each([
+		["a comment", "%%\n# Bibliography\n\nPRIVATE\n%%"],
+		["an HTML comment", "<!--\n# Bibliography\n\nPRIVATE\n-->"],
+		["a comment that is never closed", "%%\n# Bibliography\n\nPRIVATE"],
+		[
+			"an HTML comment that is never closed",
+			"<!--\n# Bibliography\n\nPRIVATE",
+		],
+		[
+			"a comment that opens after some text",
+			"Idea %%for later\n\n# Bibliography\n\nPRIVATE%%",
+		],
+		[
+			"an HTML comment that opens after some text",
+			"Idea <!-- for later\n\n# Bibliography\n\nPRIVATE -->",
+		],
+		[
+			"a comment that only the reading view leaves open",
+			"Idea %%for later\n%%\n\n# Bibliography\n\nPRIVATE",
+		],
+		[
+			"a comment in a callout",
+			"> [!note] Mine\n> %%\n> # Bibliography\n> PRIVATE\n> %%",
+		],
+		[
+			"a comment in a list item",
+			"- Mine\n- %%\n  # Bibliography\n  PRIVATE\n  %%",
+		],
+		["a folded callout", "> [!note]- Mine\n> # Bibliography\n> PRIVATE"],
+		["a math block", "$$\n# Bibliography\nPRIVATE\n$$"],
+		["a code block", "```\n# Bibliography\nPRIVATE\n```"],
+		[
+			"a code block in a list item",
+			"- ```\n  # Bibliography\n  PRIVATE\n  ```",
+		],
+		["indented code", "    # Bibliography\n    PRIVATE"],
+	])("a heading in %s is not the reference list", (_where, hidden) => {
+		expect(extract(`Body.\n\n${hidden}\n\nNot a reference.`)).toBeNull();
+	});
+
+	it.each([
+		["a comment", "%% PRIVATE %%"],
+		["a comment of several paragraphs", "%%\nPRIVATE\n\nPRIVATE\n%%"],
+		["an HTML comment", "<!--\nPRIVATE\n\nPRIVATE\n-->"],
+		["a comment in a callout", "> %%\n> PRIVATE\n> %%"],
+		["a code block", "```dataview\nLIST PRIVATE\n```"],
+		["a math block", "$$\nPRIVATE\n$$"],
+	])("%s between two entries stays in the note", (_what, hidden) => {
+		const text = extract(`## References\n\n${doe}\n\n${hidden}\n\n${roe}`);
+		expect(text).not.toContain("PRIVATE");
+		expect(text?.split(/\n+/).filter((line) => /\w/.test(line))).toEqual([
+			doe,
+			roe,
+		]);
+	});
+
+	it("cuts comments out of the entries themselves", () => {
+		expect(
+			extract(
+				"## References\n\nDoe, J. (2020). %%PRIVATE%% A title. <!-- PRIVATE --> Journal.\n"
+			)
+		).toBe(doe);
+		expect(
+			extract(
+				`## References %% PRIVATE %%\n\n${doe} %%PRIVATE\n\nPRIVATE%%\n\n${roe}`
+			)
+		).toBe(`${doe}\n\n\n\n${roe}`);
+		expect(
+			extract(
+				`## References\n\n[Doe](https://doi.org/10.1000/x)%%PRIVATE\nPRIVATE%%`
+			)
+		).toBe("[Doe](https://doi.org/10.1000/x)");
+	});
+
+	it("keeps what only looks like a comment", () => {
+		const entries = [
+			"Doe, J. The `%%` and `<!--` operators. Journal.",
+			"Doe, J. Growth of 5\\%% a year. Journal.",
+			"Doe, J. A title. https://doi.org/10.1000/a%%b",
+			roe,
+		].join("\n\n");
+		expect(extract(`## References\n\n${entries}`)).toBe(entries);
+	});
+
+	it("is looked for only once in a long note", () => {
+		// Looking for the next mark from each line on took 23 seconds here.
+		const note = `${"Up 5% a year.\n".repeat(50000)}\n## References\n\n${doe}`;
+		const start = performance.now();
+		expect(extract(note)).toBe(doe);
+		expect(performance.now() - start).toBeLessThan(3000);
+	});
+
+	it("is cut out of a selection too, wherever the selection starts", () => {
+		const select = (marked: string) => {
+			const from = marked.indexOf("⟦");
+			const to = marked.indexOf("⟧") - 1;
+			return visibleText(marked.replace(/[⟦⟧]/g, ""), from, to);
+		};
+		expect(select(`⟦${doe}\n\n%% PRIVATE %%\n\n${roe}⟧\n`)).toBe(
+			`${doe}\n\n\n\n${roe}`
+		);
+		// The marks themselves are outside the selection.
+		expect(select(`%%\nMine: ⟦PRIVATE⟧ notes\n%%`)).toBe("");
+		expect(select(`%%\nPRI⟦VATE\n%%\n\n${doe}⟧`)).toBe(doe);
+		// Hidden in one view is enough: here from the second mark on in the
+		// reading view, and there from the only mark on in the editor.
+		expect(select(`⟦${doe} %%\nask\n%%\n\nPRIVATE⟧`)).toBe(doe);
+		expect(select(`⟦${doe} %% PRIVATE\n\nPRIVATE⟧`)).toBe(doe);
+		// References kept in a code block are in plain sight.
+		expect(select(`\`\`\`\n⟦${doe}⟧\n\`\`\``)).toBe(doe);
+		// "Select all" takes in the properties too, which nobody means to cite.
+		const note = `---\nstatus: PRIVATE\n---\n${doe}\n`;
+		expect(visibleText(note, 0, note.length)).toBe(doe);
+		expect(select("---\ncite: ⟦Doe 2020⟧\n---\n")).toBe("Doe 2020");
 	});
 });
 

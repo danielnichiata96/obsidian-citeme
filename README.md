@@ -83,7 +83,7 @@ Run "Insert as new note" from the command palette, search, and pick a paper. The
 
 ### Check References
 
-Run "Check references in this note" from the command palette. The plugin sends the selected text, or the entries under your References heading when nothing is selected, to CiteMe's reference checker. You can also select references, right-click, and choose "Check selected references".
+Run "Check references in this note" from the command palette. The plugin sends the selected text, or the entries under your References heading when nothing is selected, to CiteMe's reference checker. You can also select references, right-click, and choose "Check selected references". Text in comments (`%%…%%` and `<!--…-->`) stays in your note, and so do the footnotes, code and math under that heading.
 
 Each reference comes back as:
 
@@ -141,7 +141,7 @@ The plugin offers 59 of CiteMe's 60 curated styles, including APA, MLA, Chicago 
 
 ## Network & Privacy Disclosure
 
-This plugin connects to the CiteMe API (https://citeme.app) to search academic databases, format citations, and check references. Your search text is sent to CiteMe to run the search. A reference check sends the selected text, or the entries under your References heading, to CiteMe. Requests are tagged with `X-Source: obsidian-plugin` for channel attribution. Searches carry no account credentials. If you add a CiteMe token, reference checks send it in the `Authorization` header; the token is stored in the plugin's `data.json` inside your vault, so leave it out of vaults you share or publish. See CiteMe's privacy policy at https://citeme.app/privacy.
+This plugin connects to the CiteMe API (https://citeme.app) to search academic databases, format citations, and check references. Your search text is sent to CiteMe to run the search. A reference check sends the selected text, or the entries under your References heading, to CiteMe. Text in Obsidian comments (`%%…%%`) and HTML comments is left out of both. Requests are tagged with `X-Source: obsidian-plugin` for channel attribution. Searches carry no account credentials. If you add a CiteMe token, reference checks send it in the `Authorization` header; the token is stored in the plugin's `data.json` inside your vault, so leave it out of vaults you share or publish. See CiteMe's privacy policy at https://citeme.app/privacy.
 
 ## Development
 

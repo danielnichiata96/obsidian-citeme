@@ -1,9 +1,12 @@
 /**
  * Reads the parts of a note the plugin works with: the reference list, its
  * entries and the footnotes. It works on lines of text, never on the editor.
+ * The lines are those of `readViews`: in a comment, code or math nothing is a
+ * heading or an entry.
  */
 
 import { fold } from "./text";
+import { GONE, readViews } from "./visible-text";
 
 /** What people call their reference list, without accents or capitals. */
 const LIST_HEADINGS = new Set([
@@ -49,14 +52,18 @@ export interface Entry {
 	startLine: number;
 	/** Exclusive. */
 	endLine: number;
+	/** Without its number and quote marks. */
 	text: string;
 	/** The number a numbered style gave it. */
 	number: number | null;
+	/** In a quote or callout, which other entries stay out of. */
+	isQuoted: boolean;
 }
 
 /** "[3]", "(3)", "3.", "<sup>3</sup>", or a bare "3" before a name. */
 const LABEL =
-	/^(?:\[(\d{1,3})\]\s+|\((\d{1,3})\)\s+|(\d{1,3})\.\s+|<sup>(\d{1,3})<\/sup>\s*|(\d{1,3})\s+(?=\p{L}))/u;
+	/^(?:\[(\d+)\]\s+|\((\d+)\)\s+|(\d+)\.\s+|<sup>(\d+)<\/sup>\s*|(\d+)\s+(?=\p{L}))/u;
+const QUOTE_MARKS = /^ {0,3}(?:> ?)+/;
 
 /**
  * The line of the heading over the note's reference list, or -1. The heading
@@ -118,35 +125,83 @@ export function readEntries(
 	const footnotes = footnoteLines(lines);
 	const headings = new Set(readHeadings(lines).map(({ line }) => line));
 	const entries: Entry[] = [];
-	let open: Entry | null = null;
+	/** The entry of the line above, and whether its text may go on. */
+	let above: Entry | null = null;
+	let isOpen = false;
+	let highest = 0;
 	for (let line = startLine; line < endLine; line++) {
-		const text = lines[line].trim();
-		const number = entryNumber(text);
+		const isQuoted = QUOTE_MARKS.test(lines[line]);
+		const text = lines[line].replace(QUOTE_MARKS, "").trim();
+		if (!text && above && lines[line].includes(GONE)) {
+			// A comment or code right below an entry stays with it.
+			above.endLine = line + 1;
+			isOpen = false;
+			continue;
+		}
 		if (!text || footnotes[line] || headings.has(line)) {
-			open = null;
-		} else if (open && number === null) {
-			open.endLine = line + 1;
-			open.text += ` ${text}`;
-		} else {
-			open = { startLine: line, endLine: line + 1, text, number };
-			entries.push(open);
+			above = null;
+			continue;
+		}
+		const { number, rest } = splitNumber(
+			text,
+			Math.max(highest + 1, 2 * entries.length)
+		);
+		highest = Math.max(highest, number ?? 0);
+		if (above && isOpen && number === null && isQuoted === above.isQuoted) {
+			above.endLine = line + 1;
+			above.text += ` ${text}`;
+			continue;
+		}
+		above = {
+			startLine: line,
+			endLine: line + 1,
+			text: rest,
+			number,
+			isQuoted,
+		};
+		isOpen = true;
+		entries.push(above);
+	}
+	for (const entry of entries) {
+		while (
+			entry.isQuoted &&
+			entry.endLine < endLine &&
+			QUOTE_MARKS.test(lines[entry.endLine])
+		) {
+			entry.endLine++;
 		}
 	}
 	return entries;
 }
 
-function entryNumber(text: string): number | null {
-	const number = LABEL.exec(text)?.slice(1).find(Boolean);
-	return number === undefined ? null : Number(number);
+/**
+ * The number in front of an entry, and the entry without it. Above 999 it is
+ * one only if the list may have got to it: "[2019] UKSC 41" starts with a year.
+ */
+function splitNumber(
+	text: string,
+	reached = 0
+): { number: number | null; rest: string } {
+	const label = LABEL.exec(text);
+	const number = Number(label?.slice(1).find(Boolean));
+	return label && (number <= 999 || number <= reached)
+		? { number, rest: text.slice(label[0].length) }
+		: { number: null, rest: text };
 }
 
-/** An entry without the number in front of it. */
-export function withoutNumber(text: string): string {
-	return text.replace(LABEL, "");
+/** A reference as the API sends it, without the number 1 of its own list. */
+export function withoutNumber(reference: string): string {
+	return splitNumber(reference).rest;
 }
 
-/** The highest number among the entries of the section a line is in. */
-export function highestNumberAround(lines: string[], line: number): number {
+/** The highest number among the entries of the section around an offset. */
+export function highestNumberAround(note: string, at: number): number {
+	const view = readViews(note).find(
+		({ hidden }) => !hidden.some(({ from, to }) => from < at && at < to)
+	);
+	// Inside a comment or code, what counts is the text there.
+	const lines = view?.lines ?? note.split("\n");
+	const line = note.slice(0, at).split("\n").length - 1;
 	const headings = readHeadings(lines).map((heading) => heading.line);
 	const above = headings.filter((heading) => heading <= line).pop() ?? -1;
 	const below = headings.find((heading) => heading > line) ?? lines.length;
@@ -190,10 +245,10 @@ export function closingFootnotesLine(lines: string[]): number {
 
 function readHeadings(lines: string[]): Heading[] {
 	const headings: Heading[] = [];
-	const prose = proseLines(lines);
 	lines.forEach((text, line) => {
-		// "#tag" is a tag: a heading needs the space.
-		const match = prose[line] && text.trim().match(/^(#{1,6})\s+(.+)$/);
+		// "#tag" is a tag: a heading needs the space. Four spaces in front
+		// make it code, unless they stand for a comment.
+		const match = /^(?:\f+ *| {0,3})(#{1,6})\s+(.+)$/.exec(text);
 		if (match) {
 			headings.push({
 				line,
@@ -212,26 +267,4 @@ function headingKey(text: string): string {
 		.replace(/^\s*\d+(?:\.\d+)*[.)]?\s+/, "")
 		.replace(/\s*:?\s*$/, "")
 		.trim();
-}
-
-/** False for the frontmatter and for code blocks, where "#" means nothing. */
-function proseLines(lines: string[]): boolean[] {
-	const isRule = (line: string) => line.trimEnd() === "---";
-	const frontmatterEnd =
-		lines.length > 0 && isRule(lines[0])
-			? lines.findIndex((line, index) => index > 0 && isRule(line))
-			: -1;
-	let fence = "";
-	return lines.map((line, index) => {
-		if (index <= frontmatterEnd) return false;
-		const mark = line.match(/^\s*(`{3,}|~{3,})(.*)$/);
-		if (fence) {
-			if (mark && mark[1].startsWith(fence) && !mark[2].trim()) {
-				fence = "";
-			}
-			return false;
-		}
-		if (mark) fence = mark[1];
-		return !mark;
-	});
 }

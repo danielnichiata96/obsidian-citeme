@@ -12,11 +12,19 @@ import {
 	type Entry,
 } from "./note-structure";
 import { fold } from "./text";
+import { blankOut, readViews, type NoteView } from "./visible-text";
 
 export interface Insertion {
 	/** Offset in the note. */
 	at: number;
 	text: string;
+}
+
+/** The reference list as one of Obsidian's views has it. */
+interface List extends NoteView {
+	/** -1 when the note has no list. */
+	headingLine: number;
+	entries: Entry[];
 }
 
 /** Where to put a work's reference, or null when the note already lists it. */
@@ -26,9 +34,10 @@ export function addToReferenceList(
 	configuredHeading: string
 ): Insertion | null {
 	const { reference } = formatted;
-	const { lines, headingLine, entries } = readList(note, configuredHeading);
+	const list = readList(note, configuredHeading);
+	const { lines, entries } = list;
 
-	if (headingLine === -1) {
+	if (list.headingLine === -1) {
 		if (
 			readEntries(lines, 0, lines.length).some((entry) =>
 				isSameText(entry.text, reference)
@@ -38,23 +47,22 @@ export function addToReferenceList(
 		}
 		return newList(note, configuredHeading, reference);
 	}
-	if (entries.some((entry) => listsWork(entry.text, paper, reference))) {
-		return null;
-	}
+	if (findWork(entries, paper, reference)) return null;
 
-	const next = entries.find((entry) => comesAfter(entry.text, reference));
-	if (next) {
-		return {
-			at: lineStart(lines, next.startLine),
-			text: `${reference}\n\n`,
-		};
-	}
-	return appendBelow(
-		lines,
-		entries[entries.length - 1],
-		headingLine,
-		reference
+	const next = entries.find(
+		(entry) =>
+			entry.number === null &&
+			!entry.isQuoted &&
+			comesAfter(entry.text, reference)
 	);
+	return next
+		? paragraphAt(
+				note,
+				lineStart(lines, next.startLine),
+				reference,
+				list.hidden
+			)
+		: appendBelow(note, list, entries[entries.length - 1], reference);
 }
 
 /**
@@ -67,10 +75,10 @@ export function numberInList(
 	configuredHeading: string
 ): { number: number; isListed: boolean } {
 	const { entries } = readList(note, configuredHeading);
-	const listed = entries.find(
-		(entry) =>
-			entry.number !== null &&
-			listsWork(entry.text, paper, formatted.reference)
+	const listed = findWork(
+		entries.filter((entry) => entry.number !== null),
+		paper,
+		formatted.reference
 	);
 	return {
 		number: listed?.number ?? highestNumber(entries) + 1,
@@ -84,45 +92,59 @@ export function addNumberedReference(
 	reference: string,
 	configuredHeading: string
 ): Insertion {
-	const { lines, headingLine, entries } = readList(note, configuredHeading);
-	if (headingLine === -1) {
+	const list = readList(note, configuredHeading);
+	const { entries } = list;
+	if (list.headingLine === -1) {
 		return newList(note, configuredHeading, reference);
 	}
 	const highest = highestNumber(entries);
 	const previous = entries.filter((entry) => (entry.number ?? 0) === highest);
 	return appendBelow(
-		lines,
+		note,
+		list,
 		previous[previous.length - 1] ?? entries[entries.length - 1],
-		headingLine,
 		reference
 	);
 }
 
-function readList(
-	note: string,
-	configuredHeading: string
-): { lines: string[]; headingLine: number; entries: Entry[] } {
-	const lines = note.split("\n");
-	const headingLine = findReferencesHeading(lines, configuredHeading);
-	const entries =
-		headingLine === -1
-			? []
-			: readEntries(
-					lines,
-					headingLine + 1,
-					findSectionEnd(lines, headingLine)
-				);
-	return { lines, headingLine, entries };
+function readList(note: string, configuredHeading: string): List {
+	const lists = readViews(note).map((view) => {
+		const { lines } = view;
+		const headingLine = findReferencesHeading(lines, configuredHeading);
+		const entries =
+			headingLine === -1
+				? []
+				: readEntries(
+						lines,
+						headingLine + 1,
+						findSectionEnd(lines, headingLine)
+					);
+		return { ...view, headingLine, entries };
+	});
+	return lists.find(({ headingLine }) => headingLine !== -1) ?? lists[0];
 }
 
-/** Whether an entry of the list is this work, in whatever style it is. */
-function listsWork(entry: string, paper: Paper, reference: string): boolean {
-	if (isSameText(entry, reference)) return true;
-	if (paper.doi) {
-		if (mentionsDoi(entry, paper.doi)) return true;
-		if (hasDoi(entry)) return false;
-	}
-	return mentionsWork(entry, paper);
+/**
+ * The entry of the list that is this work, in whatever style it is. A DOI is
+ * certain, so it goes before an entry that only reads the same.
+ */
+function findWork(
+	entries: Entry[],
+	paper: Paper,
+	reference: string
+): Entry | undefined {
+	const { doi } = paper;
+	const mentionsWork = workMatcher(paper, reference);
+	return (
+		(doi
+			? entries.find((entry) => mentionsDoi(entry.text, doi))
+			: undefined) ??
+		entries.find(
+			({ text }) =>
+				isSameText(text, reference) ||
+				(!(doi && hasDoi(text)) && mentionsWork(text))
+		)
+	);
 }
 
 /**
@@ -130,20 +152,51 @@ function listsWork(entry: string, paper: Paper, reference: string): boolean {
  * the same reference differ from one day to the next. Title, year and first
  * author together still tell the work. One-word titles ("Editorial") do not.
  */
-function mentionsWork(entry: string, paper: Paper): boolean {
+function workMatcher(
+	paper: Paper,
+	reference: string
+): (entry: string) => boolean {
 	const title = words(paper.title).replace(/^[| ]+|[| ]+$/g, "");
-	if (!title.includes(" ")) return false;
-	const text = words(entry);
-	const family = words(paper.authors[0] ?? "")
-		.replace(/[| ]+$/, "")
-		.split(" ")
-		.pop();
-	return (
-		` ${text} `.includes(` ${title} | `) &&
-		(paper.year === null || ` ${text} `.includes(` ${paper.year} `)) &&
-		(!family || ` ${text} `.includes(` ${family} `))
+	if (!title.includes(" ")) return () => false;
+	const family = lastWord(
+		words(paper.authors[0] ?? "").replace(/[| ]+$/, "")
 	);
+	// A title starts after a mark, the year, an author's name ("Hinton,
+	// Geoffrey: Deep learning", "Hinton GE: Deep learning", "et al: ...") or
+	// whatever its own style puts there. After any other word it is the end
+	// of a longer title.
+	const names = words(paper.authors.join(" ")).match(/[^| ]+/g) ?? [];
+	const own = words(reference);
+	const starters = new Set([
+		"",
+		"|",
+		"al",
+		String(paper.year),
+		...names,
+		lastWord(own.slice(0, Math.max(0, own.indexOf(title)))),
+	]);
+	const isStart = (before: string): boolean => {
+		const last = lastWord(before);
+		const name = lastWord(before.slice(0, before.lastIndexOf(last)));
+		return starters.has(last) || (last.length <= 3 && names.includes(name));
+	};
+
+	return (entry) => {
+		const text = ` ${words(entry)} `;
+		if (paper.year !== null && !text.includes(` ${paper.year} `)) {
+			return false;
+		}
+		if (family && !text.includes(` ${family} `)) return false;
+		const phrase = ` ${title} | `;
+		let at = text.indexOf(phrase);
+		while (at !== -1 && !isStart(text.slice(0, at))) {
+			at = text.indexOf(phrase, at + 1);
+		}
+		return at !== -1;
+	};
 }
+
+const lastWord = (text: string): string => text.trim().split(" ").pop() ?? "";
 
 /**
  * Bare words, with "|" where punctuation closes a phrase, so that "Deep
@@ -159,9 +212,8 @@ function words(text: string): string {
 }
 
 function isSameText(entry: string, reference: string): boolean {
-	const flat = (text: string) =>
-		withoutNumber(text.replace(/\s+/g, " ").trim());
-	return flat(entry) === flat(reference);
+	const flat = (text: string) => text.replace(/\s+/g, " ").trim();
+	return flat(entry) === flat(withoutNumber(reference.trim()));
 }
 
 const alphabet = new Intl.Collator();
@@ -180,23 +232,22 @@ function comesAfter(entry: string, reference: string): boolean {
 	return alphabet.compare(key(entry), key(reference)) > 0;
 }
 
-/** Below the last entry, or below the heading of an empty list. */
+/** Below an entry, or below the heading of an empty list. */
 function appendBelow(
-	lines: string[],
+	note: string,
+	{ lines, headingLine, hidden, end }: List,
 	last: Entry | undefined,
-	headingLine: number,
 	reference: string
 ): Insertion {
-	const nextLine = last ? last.endLine : headingLine + 1;
-	const following = lines[nextLine];
-	return {
-		at: lineStart(lines, nextLine - 1) + lines[nextLine - 1].length,
-		text: `\n\n${reference}${
-			// Keep what follows a blank line apart, and end a note that
-			// stopped at the heading with a line break.
-			following === undefined || following.trim() !== "" ? "\n" : ""
-		}`,
-	};
+	const line = last ? last.endLine - 1 : headingLine;
+	const at = lineStart(lines, line) + lines[line].length;
+	return paragraphAt(
+		note,
+		Math.min(at, endOfText(note)),
+		reference,
+		// Nothing is below a comment or block that is never closed.
+		hidden.filter(({ from }) => from !== end)
+	);
 }
 
 /** A list under a new heading, above the footnotes that close the note. */
@@ -205,16 +256,44 @@ function newList(
 	configuredHeading: string,
 	reference: string
 ): Insertion {
-	const lines = note.split("\n");
+	const end = endOfText(note);
+	const [{ comments }] = readViews(note);
+	const lines = blankOut(note, comments).slice(0, end).split("\n");
 	const footnotes = closingFootnotesLine(lines);
-	const at =
-		footnotes < lines.length ? lineStart(lines, footnotes) : note.length;
-	const heading = normalizeHeading(configuredHeading);
+	return paragraphAt(
+		note,
+		footnotes < lines.length ? lineStart(lines, footnotes) : end,
+		`${normalizeHeading(configuredHeading)}\n\n${reference}`
+	);
+}
+
+/**
+ * Where the text of the note ends: above the line with a comment, code or math
+ * block that is never closed, since what follows would become part of it.
+ */
+export function endOfText(note: string): number {
+	const end = Math.max(...readViews(note).map((view) => view.end));
+	return end < note.length ? note.lastIndexOf("\n", end) + 1 : end;
+}
+
+/**
+ * Text at an offset as a paragraph of its own, one blank line apart from what
+ * is around it. Never inside something hidden: then it goes below it.
+ */
+export function paragraphAt(
+	note: string,
+	offset: number,
+	text: string,
+	hidden: NoteView["hidden"] = []
+): Insertion {
+	let at = offset;
+	for (const { from, to } of hidden) if (from < at && at < to) at = to;
+	const following = note.slice(at);
+	const breaks = (/^\n*/.exec(following) as RegExpExecArray)[0].length;
+	const missing = (following.trim() ? 2 : 1) - breaks;
 	return {
 		at,
-		text: `${blankLineAfter(note.slice(0, at))}${heading}\n\n${reference}\n${
-			at < note.length ? "\n" : ""
-		}`,
+		text: `${blankLineAfter(note.slice(0, at))}${text}${"\n".repeat(Math.max(0, missing))}`,
 	};
 }
 

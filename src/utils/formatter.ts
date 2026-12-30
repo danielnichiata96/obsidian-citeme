@@ -6,11 +6,13 @@ import { highestNumberAround, nextFootnoteNumber } from "./note-structure";
 import {
 	addNumberedReference,
 	addToReferenceList,
-	blankLineAfter,
+	endOfText,
 	numberInList,
+	paragraphAt,
 	type Insertion,
 } from "./reference-list";
 import type { InsertFormat } from "./settings-migration";
+import type { Range } from "./visible-text";
 
 export type { InsertFormat } from "./settings-migration";
 
@@ -38,8 +40,8 @@ export function insertCitation(
 	const isNumbered = isNumberCitation(inText);
 
 	if (format === "bibliography") {
-		const { line } = editor.getCursor("to");
-		const number = highestNumberAround(note.split("\n"), line) + 1;
+		const cursor = editor.posToOffset(editor.getCursor("to"));
+		const number = highestNumberAround(note, cursor) + 1;
 		insertText(
 			editor,
 			isNumbered ? withNumber(reference, number) : reference,
@@ -81,10 +83,10 @@ export function insertCitation(
 		return;
 	}
 	const marker = `[^${nextFootnoteNumber(note)}]`;
-	insertText(editor, marker, replaceSelection, addReference, (text) => ({
-		at: text.length,
-		text: `${blankLineAfter(text)}${marker}: ${inText.replace(/\s*\n\s*/g, " ")}\n`,
-	}));
+	const footnote = `${marker}: ${inText.replace(/\s*\n\s*/g, " ")}`;
+	insertText(editor, marker, replaceSelection, addReference, (text) =>
+		paragraphAt(text, endOfText(text), footnote)
+	);
 }
 
 /** A number and nothing else: "(1)", "[1]", "<sup>1</sup>", "(*1*)". */
@@ -134,10 +136,7 @@ export function insertText(
 }
 
 /** The selected words without the spaces around them, or the cursor. */
-function targetRange(
-	editor: Editor,
-	replaceSelection: boolean
-): { from: number; to: number } {
+function targetRange(editor: Editor, replaceSelection: boolean): Range {
 	const to = editor.posToOffset(editor.getCursor("to"));
 	const selected = editor.getSelection();
 	if (!replaceSelection || !selected.trim()) return { from: to, to };
