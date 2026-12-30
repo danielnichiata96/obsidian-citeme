@@ -3,6 +3,8 @@
  * entries and the footnotes. It works on lines of text, never on the editor.
  */
 
+import { fold } from "./text";
+
 /** What people call their reference list, without accents or capitals. */
 const LIST_HEADINGS = new Set([
 	// English
@@ -164,10 +166,7 @@ function readHeadings(lines: string[]): Heading[] {
 }
 
 function headingKey(text: string): string {
-	return text
-		.normalize("NFD")
-		.replace(/[\u0300-\u036f]/g, "")
-		.toLowerCase()
+	return fold(text)
 		.replace(/\s+#+\s*$/, "")
 		.replace(/[*_]/g, "")
 		.replace(/^\s*\d+(?:\.\d+)*[.)]?\s+/, "")

@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { insertCitation, type InsertOptions } from "../../src/utils/formatter";
+import {
+	insertCitation,
+	insertText,
+	type InsertOptions,
+} from "../../src/utils/formatter";
 import type { CitationResult } from "../../src/utils/citation-result";
 import { fakeEditor } from "../mocks/editor";
 
@@ -132,6 +136,16 @@ describe("citing from selected text", () => {
 				addToReferences: false,
 			}).text()
 		).toBe("A claim(LeCun & Bengio, 2015) here");
+	});
+});
+
+describe("citing with a key", () => {
+	it("inserts only the key, and leaves the reference list to Pandoc", () => {
+		const fake = fakeEditor("Losses loom [[kahneman 1979]] in most cases");
+		insertText(fake.editor, "[@kahneman1979]", true);
+		fake.type(",");
+		expect(fake.text()).toBe("Losses loom [@kahneman1979], in most cases");
+		expect(fake.undoSteps()).toBe(1);
 	});
 });
 

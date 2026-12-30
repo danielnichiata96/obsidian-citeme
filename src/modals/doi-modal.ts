@@ -8,6 +8,7 @@ export class CiteMeDoiModal extends Modal {
 	private onResult: (result: CitationResult) => void;
 	private onQuotaUpdate: (quota: QuotaInfo) => void;
 	private onApiError: (error: unknown) => void;
+	private styleOverride: string | null;
 	private inputValue = "";
 
 	constructor(
@@ -15,13 +16,15 @@ export class CiteMeDoiModal extends Modal {
 		settings: CiteMeSettings,
 		onResult: (result: CitationResult) => void,
 		onQuotaUpdate: (quota: QuotaInfo) => void,
-		onApiError: (error: unknown) => void
+		onApiError: (error: unknown) => void,
+		styleOverride?: string
 	) {
 		super(app);
 		this.settings = settings;
 		this.onResult = onResult;
 		this.onQuotaUpdate = onQuotaUpdate;
 		this.onApiError = onApiError;
+		this.styleOverride = styleOverride ?? null;
 	}
 
 	onOpen(): void {
@@ -64,7 +67,7 @@ export class CiteMeDoiModal extends Modal {
 			const response = await searchCitations(
 				{
 					query: doi,
-					style: this.settings.defaultStyle,
+					style: this.styleOverride ?? this.settings.defaultStyle,
 					limit: 1,
 				},
 				this.settings.apiBaseUrl

@@ -1,5 +1,6 @@
 import { App, Modal } from "obsidian";
 import { CitationResult } from "../api";
+import { isBibtexRecord } from "../utils/bibtex";
 import { formatAuthorList } from "../utils/citation-result";
 
 export class CiteMeResultModal extends Modal {
@@ -66,8 +67,16 @@ export class CiteMeResultModal extends Modal {
 			cls: "citeme-detail-citations",
 		});
 
-		createCitationBlock(citationsEl, "Bibliography", formatted.reference);
-		createCitationBlock(citationsEl, "In-text", formatted.inText);
+		if (isBibtexRecord(formatted.reference)) {
+			createCitationBlock(citationsEl, "BibTeX", formatted.reference);
+		} else {
+			createCitationBlock(
+				citationsEl,
+				"Bibliography",
+				formatted.reference
+			);
+			createCitationBlock(citationsEl, "In-text", formatted.inText);
+		}
 
 		const btnContainer = contentEl.createDiv({
 			cls: "citeme-detail-buttons",

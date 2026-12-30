@@ -14,6 +14,7 @@ import {
 } from "./utils/reference-check";
 import { getCitationStyleOptions } from "./utils/access";
 import {
+	sanitizeBibPath,
 	sanitizeFolderPath,
 	sanitizeTag,
 	type CiteMeSettings,
@@ -89,6 +90,22 @@ export class CiteMeSettingTab extends PluginSettingTab {
 						value as CiteMeSettings["insertFormat"];
 					await this.plugin.saveSettings();
 				});
+			});
+
+		new Setting(containerEl)
+			.setName("BibTeX file")
+			.setDesc(
+				"With the citation key format, each work you cite is added to this file in your vault"
+			)
+			.addText((text) => {
+				text.setPlaceholder(DEFAULT_SETTINGS.bibFilePath)
+					.setValue(this.plugin.settings.bibFilePath)
+					.onChange(async (value) => {
+						this.plugin.settings.bibFilePath =
+							sanitizeBibPath(value) ||
+							DEFAULT_SETTINGS.bibFilePath;
+						await this.plugin.saveSettings();
+					});
 			});
 
 		new Setting(containerEl)

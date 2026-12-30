@@ -44,6 +44,23 @@ describe("normalizeSettings", () => {
 		);
 	});
 
+	it("keeps citation keys off until the user picks them", () => {
+		expect(normalizeSettings(null).bibFilePath).toBe("references.bib");
+		expect(normalizeSettings({ insertFormat: "citekey" }).insertFormat).toBe(
+			"citekey"
+		);
+	});
+
+	it.each([
+		["/Thesis//refs.bib", "Thesis/refs.bib"],
+		["Thesis/refs", "Thesis/refs.bib"],
+		["REFS.BIB", "REFS.BIB"],
+		["  ", "references.bib"],
+		[42, "references.bib"],
+	])("reads the BibTeX file path %j as %s", (saved, path) => {
+		expect(normalizeSettings({ bibFilePath: saved }).bibFilePath).toBe(path);
+	});
+
 	it("sanitizes citation note folder and tag", () => {
 		const settings = normalizeSettings({
 			citationNotesFolder: " /Research//CiteMe/ ",

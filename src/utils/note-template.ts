@@ -1,4 +1,5 @@
 import type { CitationResult, Paper } from "../api";
+import { isBibtexRecord } from "./bibtex";
 
 /**
  * Common file systems cap a file name at 255 bytes; long titles (and titles in
@@ -81,11 +82,8 @@ export function buildCitationNoteMarkdown(
 		lines.push(`doi: ${yamlString(doiLink(paper.doi))}`);
 	}
 	lines.push(`citeme_paper_id: ${yamlString(paper.id)}`);
-	const bibtexValue = bibtex?.trim();
-	// The API answers some records with a formatted citation even when asked
-	// for BibTeX; only an entry ("@...") goes into the property.
-	if (bibtexValue?.startsWith("@")) {
-		lines.push(`bibtex: ${yamlString(bibtexValue)}`);
+	if (bibtex && isBibtexRecord(bibtex)) {
+		lines.push(`bibtex: ${yamlString(bibtex.trim())}`);
 	}
 	if (paper.abstract) {
 		lines.push(`abstract: ${yamlString(paper.abstract)}`);

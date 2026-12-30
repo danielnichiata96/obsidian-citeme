@@ -9,6 +9,7 @@ Search scholarly databases, insert formatted citations, and check whether the re
 - **Instant search** - Search millions of academic papers without leaving Obsidian
 - **60 citation styles** - APA, MLA, Chicago, Harvard, IEEE, Vancouver, ABNT, and more, all available without an account
 - **Smart insertion** - Insert in-text citations, full bibliography entries, or both, and take an insertion back with one undo
+- **Citation keys for Pandoc** - Optionally insert `[@key]` and collect the BibTeX entries in a file in your vault
 - **References management** - Automatically builds and maintains a References section in your notes
 - **Duplicate detection** - Lists a work once, matched by its DOI or by title, year and author
 - **Reference check** - Checks the references in a note against scholarly databases and marks each one found, to review, or not found
@@ -52,8 +53,21 @@ Copy `main.js`, `manifest.json`, and `styles.css` to your vault at `.obsidian/pl
 | **Both** (default) | In-text at cursor + full citation in References section |
 | **In-text** | The style's in-text citation, e.g., `(Vaswani et al., 2017)` |
 | **Bibliography** | Full formatted citation at cursor position, with italics as Markdown |
+| **Citation key** | `[@kahneman1979]` at the cursor + the work's entry in a BibTeX file |
 
 ![An in-text citation in the note and the full entries under References](https://raw.githubusercontent.com/danielnichiata96/obsidian-citeme/main/docs/screenshots/insert-and-references.png)
+
+### Citation Keys for Pandoc
+
+If you export your notes with Pandoc, choose "Citation key [@key] + entry in a BibTeX file" as the insert format. The plugin writes `[@kahneman1979]` at the cursor and adds the work to `references.bib` at the top of your vault, or to the file you set under "BibTeX file". Pandoc then formats the citations and the reference list:
+
+```
+pandoc chapter.md --citeproc --bibliography references.bib -o chapter.docx
+```
+
+A work that is already in the file, matched by its DOI or by title, year and first author, is cited under the key it has there and is not added again. When another work has the key, the new one gets a letter: `kahneman1979b`.
+
+The plugin only adds to the end of the file. It does not change or remove entries, and undo in the note leaves the file as it is. If another program exports to a BibTeX file, as Better BibTeX does, give the plugin a file of its own, because the next export would overwrite its entries.
 
 ### Insert as New Note
 
@@ -102,6 +116,7 @@ In the default insert mode, the plugin:
 | Citation style | APA | Default citation format |
 | Results limit | 5 | Number of search results (1-20) |
 | Insert format | In-text + References | How citations are inserted |
+| BibTeX file | `references.bib` | File the citation key format adds entries to |
 | Sort by | Relevance | Result sorting order |
 | Add to References | On | With the in-text format, also add the full reference to the References section |
 | CiteMe token | Empty | Optional. Reference checks use your CiteMe plan instead of the anonymous limits |

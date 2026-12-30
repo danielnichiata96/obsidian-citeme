@@ -1,6 +1,6 @@
 import { CITATION_STYLES, DEFAULT_SETTINGS, INSERT_FORMATS } from "./constants";
 
-export type InsertFormat = "bibliography" | "inText" | "both";
+export type InsertFormat = "bibliography" | "inText" | "both" | "citekey";
 
 export interface CiteMeSettings {
 	defaultStyle: string;
@@ -11,6 +11,8 @@ export interface CiteMeSettings {
 	citationNotesFolder: string;
 	citationNoteTag: string;
 	includeBibtexInNote: boolean;
+	/** Where the citation key format adds entries, from the vault root. */
+	bibFilePath: string;
 	sortBy: "relevance" | "year" | "citations";
 	apiBaseUrl: string;
 	/** Optional CiteMe API token; only the reference check sends it. */
@@ -52,6 +54,8 @@ export function normalizeSettings(saved: unknown): CiteMeSettings {
 	settings.citationNoteTag =
 		sanitizeTag(settings.citationNoteTag) ||
 		DEFAULT_SETTINGS.citationNoteTag;
+	settings.bibFilePath =
+		sanitizeBibPath(settings.bibFilePath) || DEFAULT_SETTINGS.bibFilePath;
 
 	return settings;
 }
@@ -62,6 +66,11 @@ export function sanitizeFolderPath(value: unknown): string {
 		.trim()
 		.replace(/^\/+|\/+$/g, "")
 		.replace(/\/+/g, "/");
+}
+
+export function sanitizeBibPath(value: unknown): string {
+	const path = sanitizeFolderPath(value);
+	return path && !/\.bib$/i.test(path) ? `${path}.bib` : path;
 }
 
 /** Obsidian tags take no leading "#" and no spaces. */

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - "Include BibTeX in citation notes" setting (off by default): notes created by "Insert as new note" get a `bibtex` property with the paper's BibTeX record. Contributed by @rue-a.
+- Citation keys for Pandoc. The insert format "Citation key [@key] + entry in a BibTeX file" writes `[@key]` at the cursor and adds the work to `references.bib` in your vault, or to the file you set. A work that is already in the file is cited under its key there and not added again, and two works never share a key (`smith2020`, `smith2020b`).
 
 ### Changed
 - A new install puts the in-text citation at the cursor and the full reference under References. Your saved insert format stays as it is; if you never changed a setting, you get the new default.

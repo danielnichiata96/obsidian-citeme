@@ -88,6 +88,7 @@ export const INSERT_FORMATS: Record<string, string> = {
 	both: "In-text at cursor + bibliography in References",
 	inText: "In-text citation",
 	bibliography: "Full bibliography entry at the cursor",
+	citekey: "Citation key [@key] + entry in a BibTeX file",
 };
 
 export const DEFAULT_SETTINGS = {
@@ -99,6 +100,7 @@ export const DEFAULT_SETTINGS = {
 	citationNotesFolder: "CiteMe",
 	citationNoteTag: "CiteMe",
 	includeBibtexInNote: false,
+	bibFilePath: "references.bib",
 	sortBy: "relevance" as const,
 	apiBaseUrl: "https://citeme.app",
 	apiToken: "",

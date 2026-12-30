@@ -1,13 +1,14 @@
 import type { Editor } from "obsidian";
 import type { CitationResult } from "./citation-result";
 import { Draft } from "./draft";
-import { addToReferenceList } from "./reference-list";
+import { addToReferenceList, type Insertion } from "./reference-list";
 import type { InsertFormat } from "./settings-migration";
 
 export type { InsertFormat } from "./settings-migration";
 
 export interface InsertOptions {
-	format: InsertFormat;
+	/** Citation keys go through `insertText`: they have no reference list. */
+	format: Exclude<InsertFormat, "citekey">;
 	/** In in-text mode, also list the full reference. */
 	addToReferences: boolean;
 	referencesHeading: string;
@@ -15,37 +16,49 @@ export interface InsertOptions {
 	replaceSelection?: boolean;
 }
 
-/**
- * Insert a citation as one undo step and leave the cursor after it. A plain
- * insertion leaves the cursor in front, so typing would continue before the
- * citation.
- */
+/** Insert a citation and, when the options ask for it, its reference. */
 export function insertCitation(
 	editor: Editor,
 	result: CitationResult,
 	options: InsertOptions
 ): void {
-	const { from, to } = targetRange(editor, options.replaceSelection === true);
 	const { reference, inText } = result.formatted;
-	const citation = options.format === "bibliography" ? reference : inText;
-
-	const draft = new Draft(editor.getValue());
-	draft.replace(from, to, citation);
-	let cursor = from + citation.length;
-
-	if (
+	const isListed =
 		options.format === "both" ||
-		(options.format === "inText" && options.addToReferences)
-	) {
-		const entry = addToReferenceList(
-			draft.text,
-			result,
-			options.referencesHeading
-		);
-		if (entry) {
-			draft.insert(entry.at, entry.text);
-			if (entry.at < cursor) cursor += entry.text.length;
-		}
+		(options.format === "inText" && options.addToReferences);
+
+	insertText(
+		editor,
+		options.format === "bibliography" ? reference : inText,
+		options.replaceSelection,
+		isListed
+			? (note) =>
+					addToReferenceList(note, result, options.referencesHeading)
+			: undefined
+	);
+}
+
+/**
+ * Insert text at the cursor, or in place of the selected text, and leave the
+ * cursor after it: a plain insertion leaves it in front, so typing would
+ * continue before the citation. `alsoInsert` gets the note with the text in it
+ * and may add a second piece. Both are one undo step.
+ */
+export function insertText(
+	editor: Editor,
+	text: string,
+	replaceSelection = false,
+	alsoInsert?: (note: string) => Insertion | null
+): void {
+	const { from, to } = targetRange(editor, replaceSelection);
+	const draft = new Draft(editor.getValue());
+	draft.replace(from, to, text);
+	let cursor = from + text.length;
+
+	const second = alsoInsert?.(draft.text);
+	if (second) {
+		draft.insert(second.at, second.text);
+		if (second.at < cursor) cursor += second.text.length;
 	}
 
 	editor.transaction({

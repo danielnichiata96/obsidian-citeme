@@ -1,4 +1,11 @@
-import { Editor, MarkdownView, Notice, Plugin, normalizePath } from "obsidian";
+import {
+	Editor,
+	MarkdownView,
+	Notice,
+	Plugin,
+	TFile,
+	normalizePath,
+} from "obsidian";
 import { CitationResult, CiteMeApiError, checkReferences } from "./src/api";
 import { CiteMeCheckModal } from "./src/modals/check-modal";
 import { CiteMeSearchModal } from "./src/modals/search-modal";
@@ -11,8 +18,17 @@ import {
 	getUsedQuota,
 	type QuotaInfo,
 } from "./src/utils/access";
+import {
+	addBibtexEntry,
+	pandocCitation,
+	type BibtexAddition,
+} from "./src/utils/bibtex";
 import { BIBTEX_STYLE } from "./src/utils/constants";
-import { insertCitation, type InsertFormat } from "./src/utils/formatter";
+import {
+	insertCitation,
+	insertText,
+	type InsertFormat,
+} from "./src/utils/formatter";
 import {
 	buildCitationNoteMarkdown,
 	suggestCitationNoteBaseName,
@@ -22,6 +38,13 @@ import {
 	type CiteMeSettings,
 	normalizeSettings,
 } from "./src/utils/settings-migration";
+
+/** Citation keys come from the BibTeX record, the rest from the set style. */
+const styleFor = (format: InsertFormat): string | undefined =>
+	format === "citekey" ? BIBTEX_STYLE : undefined;
+
+const errorMessage = (error: unknown): string =>
+	error instanceof Error ? error.message : String(error);
 
 export default class CiteMePlugin extends Plugin {
 	settings: CiteMeSettings = normalizeSettings(null);
@@ -134,21 +157,24 @@ export default class CiteMePlugin extends Plugin {
 		editor: Editor,
 		{
 			selection,
-			format,
+			format = this.settings.insertFormat,
 		}: { selection?: string; format?: InsertFormat } = {}
 	): void {
 		new CiteMeSearchModal(
 			this.app,
 			this.settings,
 			(result: CitationResult) => {
-				this.handleCitationChoice(editor, result, {
-					format: format ?? this.settings.insertFormat,
-					replaceSelection: selection !== undefined,
-				});
+				void this.handleCitationChoice(
+					editor,
+					result,
+					format,
+					selection !== undefined
+				);
 			},
 			(quota) => this.updateQuotaInfo(quota),
 			(error) => this.handleApiError(error),
-			selection
+			selection,
+			styleFor(format)
 		).open();
 	}
 
@@ -189,37 +215,95 @@ export default class CiteMePlugin extends Plugin {
 	}
 
 	private openDoiModal(editor: Editor): void {
+		const format = this.settings.insertFormat;
 		new CiteMeDoiModal(
 			this.app,
 			this.settings,
 			(result: CitationResult) => {
 				new CiteMeResultModal(this.app, result, (chosen) => {
-					this.handleCitationChoice(editor, chosen, {
-						format: this.settings.insertFormat,
-					});
+					void this.handleCitationChoice(editor, chosen, format);
 				}).open();
 			},
 			(quota) => this.updateQuotaInfo(quota),
-			(error) => this.handleApiError(error)
+			(error) => this.handleApiError(error),
+			styleFor(format)
 		).open();
 	}
 
-	private handleCitationChoice(
+	private async handleCitationChoice(
 		editor: Editor,
 		result: CitationResult,
-		how: { format: InsertFormat; replaceSelection?: boolean }
-	): void {
+		format: InsertFormat,
+		replaceSelection = false
+	): Promise<void> {
+		if (format === "citekey") {
+			await this.insertCitationKey(editor, result, replaceSelection);
+			return;
+		}
 		insertCitation(editor, result, {
-			...how,
+			format,
+			replaceSelection,
 			addToReferences: this.settings.addToReferencesSection,
 			referencesHeading: this.settings.referencesHeading,
 		});
 		new Notice(`Inserted: ${result.paper.title}`);
 	}
 
+	/** The file first: a key in the note without its entry cites nothing. */
+	private async insertCitationKey(
+		editor: Editor,
+		result: CitationResult,
+		replaceSelection: boolean
+	): Promise<void> {
+		const path = normalizePath(this.settings.bibFilePath);
+		let entry: BibtexAddition | null;
+		try {
+			entry = await this.addToBibFile(path, result.formatted.reference);
+		} catch (error) {
+			new Notice(
+				`CiteMe: Could not write ${path}, so nothing was inserted - ${errorMessage(error)}`
+			);
+			return;
+		}
+		if (!entry) {
+			new Notice(
+				"CiteMe has no BibTeX record for this work, so nothing was inserted."
+			);
+			return;
+		}
+		insertText(editor, pandocCitation(entry.key), replaceSelection);
+		new Notice(
+			entry.added
+				? `Inserted ${entry.key} and added it to ${path}`
+				: `Inserted ${entry.key}, already in ${path}`
+		);
+	}
+
+	private async addToBibFile(
+		path: string,
+		record: string
+	): Promise<BibtexAddition | null> {
+		const { vault } = this.app;
+		const file = vault.getAbstractFileByPath(path);
+		if (!(file instanceof TFile)) {
+			const entry = addBibtexEntry("", record);
+			if (entry) {
+				await this.ensureFolder(path.split("/").slice(0, -1).join("/"));
+				await vault.create(path, entry.file);
+			}
+			return entry;
+		}
+		let entry: BibtexAddition | null = null;
+		await vault.process(file, (content) => {
+			entry = addBibtexEntry(content, record);
+			return entry ? entry.file : content;
+		});
+		return entry;
+	}
+
 	private async createCitationNote(result: CitationResult): Promise<void> {
 		try {
-			await this.ensureCitationNotesFolder();
+			await this.ensureFolder(this.settings.citationNotesFolder);
 			const noteBaseName = suggestCitationNoteBaseName(result.paper);
 			const notePath = this.nextAvailableNotePath(noteBaseName);
 			const content = buildCitationNoteMarkdown(
@@ -234,9 +318,9 @@ export default class CiteMePlugin extends Plugin {
 			await this.app.workspace.getLeaf(true).openFile(file);
 			new Notice(`Created note: ${file.path}`);
 		} catch (error) {
-			const message =
-				error instanceof Error ? error.message : String(error);
-			new Notice(`CiteMe: Could not create the note - ${message}`);
+			new Notice(
+				`CiteMe: Could not create the note - ${errorMessage(error)}`
+			);
 		}
 	}
 
@@ -253,13 +337,8 @@ export default class CiteMePlugin extends Plugin {
 		return candidate;
 	}
 
-	private async ensureCitationNotesFolder(): Promise<void> {
-		const folder = normalizePath(this.settings.citationNotesFolder);
-		if (this.app.vault.getAbstractFileByPath(folder)) {
-			return;
-		}
-
-		const parts = folder.split("/").filter(Boolean);
+	private async ensureFolder(folder: string): Promise<void> {
+		const parts = normalizePath(folder).split("/").filter(Boolean);
 		let current = "";
 		for (const part of parts) {
 			current = current ? `${current}/${part}` : part;

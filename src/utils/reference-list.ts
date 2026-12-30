@@ -9,6 +9,7 @@ import {
 	readEntries,
 	type Entry,
 } from "./note-structure";
+import { fold } from "./text";
 
 export interface Insertion {
 	/** Offset in the note. */
@@ -101,11 +102,7 @@ function mentionsWork(entry: string, paper: Paper): boolean {
  * learning" is not found in "Deep learning for vision".
  */
 function words(text: string): string {
-	return text
-		.replace(/<[^>]*>/g, "")
-		.normalize("NFD")
-		.replace(/[\u0300-\u036f]/g, "")
-		.toLowerCase()
+	return fold(text.replace(/<[^>]*>/g, ""))
 		.replace(/[*_]+/g, "")
 		.replace(/[.,;!?"'“”‘’«»()[\]]+/g, " | ")
 		.replace(/[^\p{L}\p{N}|]+/gu, " ")
