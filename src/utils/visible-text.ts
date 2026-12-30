@@ -150,8 +150,8 @@ function readParts(note: string, view: View): NoteParts {
 	let end = note.length;
 	/** The note has been read up to here. */
 	let at = 0;
-	/** The indent of the list item we are in. */
-	let item = 0;
+	/** The indent of the list item we are in, by the quotes around it. */
+	const items: number[] = [];
 	/** Where the "%%" is that is open in the editor, or -1. */
 	let opened = -1;
 
@@ -173,10 +173,15 @@ function readParts(note: string, view: View): NoteParts {
 	for (let i = 0; i < lines.length; i++) {
 		const line = lines[i];
 		if (line.to < at) continue;
+		// A list ends with the quote it is in.
+		items.splice(line.quotes + 1);
 		if (line.content) {
 			const isItem = line.outdent < line.indent;
-			item = isItem ? line.indent : Math.min(item, line.indent);
+			items[line.quotes] = isItem
+				? line.indent
+				: Math.min(items[line.quotes] ?? 0, line.indent);
 		}
+		const item = items[line.quotes] ?? 0;
 		// The editor goes on looking past the item that a block is in.
 		const holder = isEditor ? 0 : item;
 
@@ -184,9 +189,10 @@ function readParts(note: string, view: View): NoteParts {
 		const fence = FENCE.exec(note.slice(start, line.to));
 		if (fence) {
 			// Four columns further in it is indented code, closed by its indent.
-			const codeIndent = Math.max(item, line.quotes ? 1 : 0) + 4;
+			const textIndent = Math.max(item, line.quotes ? 1 : 0);
+			const codeIndent = textIndent + 4;
 			const isIndented = line.outdent >= codeIndent;
-			const own = isIndented ? codeIndent : item;
+			const own = isIndented ? codeIndent : textIndent;
 			const outer = isIndented ? codeIndent : holder;
 			const mark = fence[1] ?? fence[2];
 			const close = closingFence(lines, i, mark, own, outer);

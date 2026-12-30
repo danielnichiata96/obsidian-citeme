@@ -298,12 +298,22 @@ describe("text the note hides", () => {
 		["shown in a code block", "```md\n    ```\n```"],
 		["quoted in a code block", "```md\n> ```\n```"],
 		["open in indented code", "Type:\n\n    ```"],
+		["open in indented code below a quoted list", "> - Type:\n\n    ```"],
 		["closed in indented code", "    ```\n    a %% b\n    ```"],
 		["of a list item", "1. Run:\n\n    ```\n   a %% b\n    ```"],
 		["of a callout", "> Run:\n>    ```\n>    a %% b\n>    ```"],
 		["of a footnote", "[^1]: Run:\n\n    ```\n    a %% b\n    ```"],
 	])("does not go on past a code fence %s", (_where, code) => {
 		expect(extract(`${code}\n\n## References\n\n${doe}`)).toBe(doe);
+	});
+
+	it.each([
+		["three spaces into a callout", "> ```\n> a\n>    ```\n> Done."],
+		["behind a tab in a callout", ">\t```\n>\ta\n>\t```\n>\n> Done."],
+		["with a fence in it", "> - Run\n\n  ```md\n    ```\n```\n\nDone."],
+	])("sees the comments below code %s", (_where, code) => {
+		const note = `${code} %% PRIVATE %%\n`;
+		expect(visibleText(note, 0, note.length)).toMatch(/Done\.$/);
 	});
 
 	it("is looked for only once in a long note", () => {

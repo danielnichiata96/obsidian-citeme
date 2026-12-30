@@ -395,6 +395,12 @@ describe("what is under the heading but not in the list", () => {
 		);
 	});
 
+	it("a callout ends at the heading right below it", () => {
+		expect(under("> Adams, A.\n### Notes %% draft %%")).toContain(
+			`> Adams, A.\n\n${lecun.formatted.reference}\n\n### Notes %% draft %%`
+		);
+	});
+
 	it("a remark quoted below an entry stays with it", () => {
 		expect(under("Kuhn, T.\n\n> Very useful.\n\nZola, E.")).toContain(
 			`Kuhn, T.\n\n> Very useful.\n\n${lecun.formatted.reference}\n\nZola, E.`

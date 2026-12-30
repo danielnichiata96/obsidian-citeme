@@ -171,7 +171,7 @@ export function readEntries(
 		while (
 			quoteEnd < endLine &&
 			(QUOTE_MARKS.test(lines[quoteEnd]) ||
-				lines[quoteEnd].includes(GONE))
+				lines[quoteEnd].startsWith(GONE))
 		) {
 			quoteEnd++;
 		}
