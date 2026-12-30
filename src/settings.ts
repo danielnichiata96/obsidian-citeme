@@ -126,7 +126,7 @@ export class CiteMeSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName("Add to references section")
 			.setDesc(
-				"With the in-text format, also add the full reference to the references section"
+				"With the in-text format, also add the full reference to the references section. Numbered styles always add it, because the number points to the list."
 			)
 			.addToggle((toggle) => {
 				toggle

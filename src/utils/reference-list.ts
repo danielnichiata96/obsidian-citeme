@@ -5,8 +5,10 @@ import {
 	closingFootnotesLine,
 	findReferencesHeading,
 	findSectionEnd,
+	highestNumber,
 	normalizeHeading,
 	readEntries,
+	withoutNumber,
 	type Entry,
 } from "./note-structure";
 import { fold } from "./text";
@@ -17,18 +19,14 @@ export interface Insertion {
 	text: string;
 }
 
-/**
- * Where to put a work's reference, or null when the note already lists it.
- * A note without a list gets one, above the footnotes that close the note.
- */
+/** Where to put a work's reference, or null when the note already lists it. */
 export function addToReferenceList(
 	note: string,
 	{ paper, formatted }: CitationResult,
 	configuredHeading: string
 ): Insertion | null {
 	const { reference } = formatted;
-	const lines = note.split("\n");
-	const headingLine = findReferencesHeading(lines, configuredHeading);
+	const { lines, headingLine, entries } = readList(note, configuredHeading);
 
 	if (headingLine === -1) {
 		if (
@@ -38,16 +36,8 @@ export function addToReferenceList(
 		) {
 			return null;
 		}
-		return newList(
-			note,
-			lines,
-			normalizeHeading(configuredHeading),
-			reference
-		);
+		return newList(note, configuredHeading, reference);
 	}
-
-	const sectionEnd = findSectionEnd(lines, headingLine);
-	const entries = readEntries(lines, headingLine + 1, sectionEnd);
 	if (entries.some((entry) => listsWork(entry.text, paper, reference))) {
 		return null;
 	}
@@ -65,6 +55,64 @@ export function addToReferenceList(
 		headingLine,
 		reference
 	);
+}
+
+/**
+ * The number of a work in the note's list: the one it has, or the next free
+ * one. An entry without a number, from another style, does not count.
+ */
+export function numberInList(
+	note: string,
+	{ paper, formatted }: CitationResult,
+	configuredHeading: string
+): { number: number; isListed: boolean } {
+	const { entries } = readList(note, configuredHeading);
+	const listed = entries.find(
+		(entry) =>
+			entry.number !== null &&
+			listsWork(entry.text, paper, formatted.reference)
+	);
+	return {
+		number: listed?.number ?? highestNumber(entries) + 1,
+		isListed: listed !== undefined,
+	};
+}
+
+/** Where to put the entry that has the highest number: below the previous. */
+export function addNumberedReference(
+	note: string,
+	reference: string,
+	configuredHeading: string
+): Insertion {
+	const { lines, headingLine, entries } = readList(note, configuredHeading);
+	if (headingLine === -1) {
+		return newList(note, configuredHeading, reference);
+	}
+	const highest = highestNumber(entries);
+	const previous = entries.filter((entry) => (entry.number ?? 0) === highest);
+	return appendBelow(
+		lines,
+		previous[previous.length - 1] ?? entries[entries.length - 1],
+		headingLine,
+		reference
+	);
+}
+
+function readList(
+	note: string,
+	configuredHeading: string
+): { lines: string[]; headingLine: number; entries: Entry[] } {
+	const lines = note.split("\n");
+	const headingLine = findReferencesHeading(lines, configuredHeading);
+	const entries =
+		headingLine === -1
+			? []
+			: readEntries(
+					lines,
+					headingLine + 1,
+					findSectionEnd(lines, headingLine)
+				);
+	return { lines, headingLine, entries };
 }
 
 /** Whether an entry of the list is this work, in whatever style it is. */
@@ -111,7 +159,8 @@ function words(text: string): string {
 }
 
 function isSameText(entry: string, reference: string): boolean {
-	const flat = (text: string) => text.replace(/\s+/g, " ").trim();
+	const flat = (text: string) =>
+		withoutNumber(text.replace(/\s+/g, " ").trim());
 	return flat(entry) === flat(reference);
 }
 
@@ -150,15 +199,17 @@ function appendBelow(
 	};
 }
 
+/** A list under a new heading, above the footnotes that close the note. */
 function newList(
 	note: string,
-	lines: string[],
-	heading: string,
+	configuredHeading: string,
 	reference: string
 ): Insertion {
+	const lines = note.split("\n");
 	const footnotes = closingFootnotesLine(lines);
 	const at =
 		footnotes < lines.length ? lineStart(lines, footnotes) : note.length;
+	const heading = normalizeHeading(configuredHeading);
 	return {
 		at,
 		text: `${blankLineAfter(note.slice(0, at))}${heading}\n\n${reference}\n${

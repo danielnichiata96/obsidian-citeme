@@ -5,6 +5,8 @@ import { hasSaasSource, readSaasContract } from "../../scripts/saas-contract.mjs
 export interface SaasContractSnapshot {
 	/** Curated style slug → display name. */
 	styles: Record<string, string>;
+	/** Curated styles whose in-text citation is the text of a footnote. */
+	noteStyles: string[];
 	/** Required fields of each result's `formatted` object. */
 	formattedFields: string[];
 	/** Rate-limit headers GET /api/v1/cite sends to anonymous callers. */

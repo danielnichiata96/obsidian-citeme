@@ -1,5 +1,5 @@
 /**
- * The 60 curated citation styles the CiteMe API formats, with the web app's
+ * The curated citation styles the CiteMe API formats, with the web app's
  * display names. Every one is available without an account.
  * Parity with lib/citations/parser/style-loader.ts is enforced by
  * tests/contracts/style-parity.test.ts — run `npm run sync:saas-contract`
@@ -62,7 +62,6 @@ export const CITATION_STYLES: Record<string, string> = {
 	rsc: "RSC",
 	"sage-harvard": "SAGE Harvard",
 	science: "Science",
-	"springer-medizin-psychologie": "Springer Medizin Psychologie",
 	"taylor-francis": "Taylor & Francis",
 	lancet: "The Lancet",
 	turabian: "Turabian",
@@ -70,6 +69,29 @@ export const CITATION_STYLES: Record<string, string> = {
 	"vancouver-author-date": "Vancouver (Author-Date)",
 	"zeitschrift-fur-soziologie": "Zeitschrift für Soziologie",
 };
+
+/**
+ * Curated styles the plugin leaves out. Springer Medizin Psychologie numbers
+ * an alphabetical list, so every new work would change the numbers already in
+ * the text.
+ */
+export const OMITTED_STYLES = ["springer-medizin-psychologie"];
+
+/** Styles that cite in footnotes: their in-text citation is the note's text. */
+export const NOTE_STYLES = new Set([
+	"aglc",
+	"annales",
+	"bluebook",
+	"chicago-note",
+	"iso690-note-fr",
+	"juristische-zitierweise",
+	"le-tapuscrit-note",
+	"mcgill",
+	"mhra",
+	"oscola",
+	"presses-univ-rennes",
+	"universite-bordeaux-droit",
+]);
 
 export const SORT_OPTIONS: Record<string, string> = {
 	relevance: "Relevance",

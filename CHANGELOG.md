@@ -15,8 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A new install puts the in-text citation at the cursor and the full reference under References. Your saved insert format stays as it is; if you never changed a setting, you get the new default.
 - "Search citation for selected text" puts the citation in place of the selected words. Before, it glued the citation to them.
 - One undo takes back a whole insertion, including the entry added under References.
+- Springer Medizin Psychologie is no longer offered. It numbers an alphabetical list, so each new work would change the numbers already in the text. If you had it selected, the plugin says so once and uses APA.
 
 ### Fixed
+- Numbered styles (IEEE, Vancouver, AMA, Nature and 13 others) count: each new work gets the next number and goes to the end of the list, and a work you cite again keeps its number. Before, every work was number 1. The plugin does not renumber notes written with an earlier version; it continues after the highest number in the list.
+- Footnote styles (Chicago (Note), OSCOLA, Bluebook, MHRA and 8 others) write a real footnote: `[^1]` at the cursor and its text at the end of the note. Before, the whole footnote text went into the sentence.
 - The search box says "Searching…" while it searches. Before, it said "No results found." until the results came. A search that failed says so, and shows the reason in words instead of raw JSON.
 - The plugin finds the reference list your note already has under any heading level and under usual names such as Bibliography, Works cited, Referências, Bibliografia or Literaturverzeichnis, for inserting and for "Check references in this note". Before, it added a second section.
 - A work is listed once also when its DOI is printed as a link, or when the style or the book has no DOI (matched by title, year and first author).

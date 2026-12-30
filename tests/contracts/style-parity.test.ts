@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { CITATION_STYLES } from "../../src/utils/constants";
+import {
+	CITATION_STYLES,
+	NOTE_STYLES,
+	OMITTED_STYLES,
+} from "../../src/utils/constants";
 import {
 	hasLiveSaasContract,
 	loadLiveSaasContract,
@@ -24,17 +28,21 @@ describe("Style parity with SaaS", () => {
 		});
 	}
 
-	it("offers exactly the curated styles the SaaS formats", () => {
+	it("offers the curated styles the SaaS formats, but for the omitted ones", () => {
 		// v1.0.0 listed 43 of them and locked 33 behind a client-side "Pro"
 		// gate the API never applied.
-		expect(Object.keys(CITATION_STYLES).sort()).toEqual(
-			Object.keys(saasContract.styles).sort()
-		);
+		expect(
+			[...Object.keys(CITATION_STYLES), ...OMITTED_STYLES].sort()
+		).toEqual(Object.keys(saasContract.styles).sort());
+	});
+
+	it("knows which styles cite in footnotes", () => {
+		expect([...NOTE_STYLES].sort()).toEqual(saasContract.noteStyles);
 	});
 
 	it("labels every style with the SaaS display name", () => {
-		for (const [slug, name] of Object.entries(saasContract.styles)) {
-			expect(CITATION_STYLES[slug]).toBe(name);
+		for (const [slug, name] of Object.entries(CITATION_STYLES)) {
+			expect(saasContract.styles[slug]).toBe(name);
 		}
 	});
 });

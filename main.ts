@@ -23,7 +23,7 @@ import {
 	pandocCitation,
 	type BibtexAddition,
 } from "./src/utils/bibtex";
-import { BIBTEX_STYLE } from "./src/utils/constants";
+import { BIBTEX_STYLE, CITATION_STYLES } from "./src/utils/constants";
 import {
 	insertCitation,
 	insertText,
@@ -243,6 +243,7 @@ export default class CiteMePlugin extends Plugin {
 		insertCitation(editor, result, {
 			format,
 			replaceSelection,
+			style: this.settings.defaultStyle,
 			addToReferences: this.settings.addToReferencesSection,
 			referencesHeading: this.settings.referencesHeading,
 		});
@@ -349,7 +350,16 @@ export default class CiteMePlugin extends Plugin {
 	}
 
 	async loadSettings(): Promise<void> {
-		this.settings = normalizeSettings(await this.loadData());
+		const saved = (await this.loadData()) as Partial<CiteMeSettings> | null;
+		this.settings = normalizeSettings(saved);
+		const style = this.settings.defaultStyle;
+		if (saved?.defaultStyle && saved.defaultStyle !== style) {
+			new Notice(
+				`CiteMe no longer offers the citation style you had chosen. Citations now use ${CITATION_STYLES[style]}; you can choose another style in the settings.`,
+				15000
+			);
+			await this.saveSettings();
+		}
 	}
 
 	async saveSettings(): Promise<void> {

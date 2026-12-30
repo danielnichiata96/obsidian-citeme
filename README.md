@@ -7,7 +7,7 @@ Search scholarly databases, insert formatted citations, and check whether the re
 ## Features
 
 - **Instant search** - Search millions of academic papers without leaving Obsidian
-- **60 citation styles** - APA, MLA, Chicago, Harvard, IEEE, Vancouver, ABNT, and more, all available without an account
+- **59 citation styles** - APA, MLA, Chicago, Harvard, IEEE, Vancouver, ABNT, and more, all available without an account
 - **Smart insertion** - Insert in-text citations, full bibliography entries, or both, and take an insertion back with one undo
 - **Citation keys for Pandoc** - Optionally insert `[@key]` and collect the BibTeX entries in a file in your vault
 - **References management** - Automatically builds and maintains a References section in your notes
@@ -51,11 +51,17 @@ Copy `main.js`, `manifest.json`, and `styles.css` to your vault at `.obsidian/pl
 | Mode | What it inserts |
 |------|----------------|
 | **Both** (default) | In-text at cursor + full citation in References section |
-| **In-text** | The style's in-text citation, e.g., `(Vaswani et al., 2017)` |
+| **In-text** | The style's in-text citation, e.g., `(Vaswani et al., 2017)`, a number, or a footnote |
 | **Bibliography** | Full formatted citation at cursor position, with italics as Markdown |
 | **Citation key** | `[@kahneman1979]` at the cursor + the work's entry in a BibTeX file |
 
 ![An in-text citation in the note and the full entries under References](https://raw.githubusercontent.com/danielnichiata96/obsidian-citeme/main/docs/screenshots/insert-and-references.png)
+
+### Numbered and Footnote Styles
+
+**Numbered styles** (IEEE, Vancouver, AMA, ABNT Numérico, Nature and others): each new work gets the next number and goes to the end of the reference list, and a work you cite again keeps its number. The plugin always adds the work to the list in these styles, because the number points to it. Numbers follow the order in which you insert citations. They do not change when you move text or add an earlier citation later.
+
+**Footnote styles** (Chicago (Note), OSCOLA, Bluebook, MHRA and others): the plugin writes `[^1]` at the cursor and the text of the footnote at the end of the note. Each citation gets a footnote of its own with the full text; short forms such as *ibid.* are yours to write.
 
 ### Citation Keys for Pandoc
 
@@ -105,7 +111,7 @@ Use "Search by DOI" from the command palette to find a paper by its DOI. This op
 
 In the default insert mode, the plugin:
 1. Finds your note's reference list under `References`, `Bibliography`, `Works cited`, `Referências`, `Bibliografia` or a similar heading, at any level, or creates a `## References` section
-2. Adds the full reference in alphabetical order; accents, italics and quotation marks do not change the order
+2. Adds the full reference in alphabetical order, without regard to accents, italics and quotation marks; numbered styles add it at the end
 3. Skips a work that is already listed, matched by its DOI, also inside a link, or by title, year and first author
 
 ## Settings
@@ -129,7 +135,7 @@ In the default insert mode, the plugin:
 
 ## Supported Citation Styles
 
-All 60 curated CiteMe styles are available, including APA, MLA, Chicago (Author-Date and Note), Harvard, IEEE, Vancouver, ABNT, AMA, ACS, Turabian, OSCOLA, Bluebook, Nature, Science, Cell, The Lancet, ISO 690, DIN 1505, and German and French university styles. The list is kept in sync with CiteMe by `npm run sync:saas-contract`.
+The plugin offers 59 of CiteMe's 60 curated styles, including APA, MLA, Chicago (Author-Date and Note), Harvard, IEEE, Vancouver, ABNT, AMA, ACS, Turabian, OSCOLA, Bluebook, Nature, Science, Cell, The Lancet, ISO 690, DIN 1505, and German and French university styles. Springer Medizin Psychologie is left out: it numbers an alphabetical list, so each new work would change the numbers already in your text. The list is kept in sync with CiteMe by `npm run sync:saas-contract`.
 
 ## Network & Privacy Disclosure
 

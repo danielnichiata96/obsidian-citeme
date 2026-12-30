@@ -1,12 +1,22 @@
 import type { Editor } from "obsidian";
 import type { CitationResult } from "./citation-result";
+import { NOTE_STYLES } from "./constants";
 import { Draft } from "./draft";
-import { addToReferenceList, type Insertion } from "./reference-list";
+import { highestNumberAround, nextFootnoteNumber } from "./note-structure";
+import {
+	addNumberedReference,
+	addToReferenceList,
+	blankLineAfter,
+	numberInList,
+	type Insertion,
+} from "./reference-list";
 import type { InsertFormat } from "./settings-migration";
 
 export type { InsertFormat } from "./settings-migration";
 
 export interface InsertOptions {
+	/** The style the result is formatted in. */
+	style: string;
 	/** Citation keys go through `insertText`: they have no reference list. */
 	format: Exclude<InsertFormat, "citekey">;
 	/** In in-text mode, also list the full reference. */
@@ -16,49 +26,101 @@ export interface InsertOptions {
 	replaceSelection?: boolean;
 }
 
-/** Insert a citation and, when the options ask for it, its reference. */
+/** Insert a citation the way its style cites: in text, by number or in a note. */
 export function insertCitation(
 	editor: Editor,
 	result: CitationResult,
 	options: InsertOptions
 ): void {
 	const { reference, inText } = result.formatted;
-	const isListed =
-		options.format === "both" ||
-		(options.format === "inText" && options.addToReferences);
+	const { format, referencesHeading, replaceSelection } = options;
+	const note = editor.getValue();
+	const isNumbered = isNumberCitation(inText);
 
-	insertText(
-		editor,
-		options.format === "bibliography" ? reference : inText,
-		options.replaceSelection,
-		isListed
-			? (note) =>
-					addToReferenceList(note, result, options.referencesHeading)
-			: undefined
-	);
+	if (format === "bibliography") {
+		const { line } = editor.getCursor("to");
+		const number = highestNumberAround(note.split("\n"), line) + 1;
+		insertText(
+			editor,
+			isNumbered ? withNumber(reference, number) : reference,
+			replaceSelection
+		);
+		return;
+	}
+
+	if (isNumbered) {
+		// The number points to the list, so the work goes there whatever the
+		// setting says.
+		const { number, isListed } = numberInList(
+			note,
+			result,
+			referencesHeading
+		);
+		insertText(
+			editor,
+			withNumber(inText, number),
+			replaceSelection,
+			(text) =>
+				isListed
+					? null
+					: addNumberedReference(
+							text,
+							withNumber(reference, number),
+							referencesHeading
+						)
+		);
+		return;
+	}
+
+	const addReference = (text: string) =>
+		format === "both" || options.addToReferences
+			? addToReferenceList(text, result, referencesHeading)
+			: null;
+	if (!NOTE_STYLES.has(options.style)) {
+		insertText(editor, inText, replaceSelection, addReference);
+		return;
+	}
+	const marker = `[^${nextFootnoteNumber(note)}]`;
+	insertText(editor, marker, replaceSelection, addReference, (text) => ({
+		at: text.length,
+		text: `${blankLineAfter(text)}${marker}: ${inText.replace(/\s*\n\s*/g, " ")}\n`,
+	}));
 }
+
+/** A number and nothing else: "(1)", "[1]", "<sup>1</sup>", "(*1*)". */
+function isNumberCitation(inText: string): boolean {
+	return /^\D*1\D*$/.test(inText) && !/\p{L}/u.test(withoutTags(inText));
+}
+
+/** The API formats one work at a time, so each is number 1 of its own list. */
+function withNumber(text: string, number: number): string {
+	return text.replace("1", String(number));
+}
+
+const withoutTags = (text: string) => text.replace(/<[^>]*>/g, "");
 
 /**
  * Insert text at the cursor, or in place of the selected text, and leave the
  * cursor after it: a plain insertion leaves it in front, so typing would
- * continue before the citation. `alsoInsert` gets the note with the text in it
- * and may add a second piece. Both are one undo step.
+ * continue before the citation. Each of `additions` gets the note as the
+ * pieces before it left it and may insert one more. All are one undo step.
  */
 export function insertText(
 	editor: Editor,
 	text: string,
 	replaceSelection = false,
-	alsoInsert?: (note: string) => Insertion | null
+	...additions: Array<(note: string) => Insertion | null>
 ): void {
 	const { from, to } = targetRange(editor, replaceSelection);
 	const draft = new Draft(editor.getValue());
 	draft.replace(from, to, text);
 	let cursor = from + text.length;
 
-	const second = alsoInsert?.(draft.text);
-	if (second) {
-		draft.insert(second.at, second.text);
-		if (second.at < cursor) cursor += second.text.length;
+	for (const add of additions) {
+		const insertion = add(draft.text);
+		if (!insertion) continue;
+		draft.insert(insertion.at, insertion.text);
+		if (insertion.at < cursor) cursor += insertion.text.length;
 	}
 
 	editor.transaction({

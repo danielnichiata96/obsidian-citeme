@@ -50,7 +50,13 @@ export interface Entry {
 	/** Exclusive. */
 	endLine: number;
 	text: string;
+	/** The number a numbered style gave it. */
+	number: number | null;
 }
+
+/** "[3]", "(3)", "3.", "<sup>3</sup>", or a bare "3" before a name. */
+const LABEL =
+	/^(?:\[(\d{1,3})\]\s+|\((\d{1,3})\)\s+|(\d{1,3})\.\s+|<sup>(\d{1,3})<\/sup>\s*|(\d{1,3})\s+(?=\p{L}))/u;
 
 /**
  * The line of the heading over the note's reference list, or -1. The heading
@@ -100,7 +106,10 @@ export function normalizeHeading(heading: string): string {
 	return `${hashes ? hashes[0] : "##"} ${text}`;
 }
 
-/** Paragraphs between two lines, without headings and footnotes. */
+/**
+ * Paragraphs between two lines, without headings and footnotes. In a numbered
+ * list a line that starts with a number is an entry of its own.
+ */
 export function readEntries(
 	lines: string[],
 	startLine: number,
@@ -112,17 +121,48 @@ export function readEntries(
 	let open: Entry | null = null;
 	for (let line = startLine; line < endLine; line++) {
 		const text = lines[line].trim();
+		const number = entryNumber(text);
 		if (!text || footnotes[line] || headings.has(line)) {
 			open = null;
-		} else if (open) {
+		} else if (open && number === null) {
 			open.endLine = line + 1;
 			open.text += ` ${text}`;
 		} else {
-			open = { startLine: line, endLine: line + 1, text };
+			open = { startLine: line, endLine: line + 1, text, number };
 			entries.push(open);
 		}
 	}
 	return entries;
+}
+
+function entryNumber(text: string): number | null {
+	const number = LABEL.exec(text)?.slice(1).find(Boolean);
+	return number === undefined ? null : Number(number);
+}
+
+/** An entry without the number in front of it. */
+export function withoutNumber(text: string): string {
+	return text.replace(LABEL, "");
+}
+
+/** The highest number among the entries of the section a line is in. */
+export function highestNumberAround(lines: string[], line: number): number {
+	const headings = readHeadings(lines).map((heading) => heading.line);
+	const above = headings.filter((heading) => heading <= line).pop() ?? -1;
+	const below = headings.find((heading) => heading > line) ?? lines.length;
+	return highestNumber(readEntries(lines, above + 1, below));
+}
+
+export function highestNumber(entries: Entry[]): number {
+	return Math.max(0, ...entries.map((entry) => entry.number ?? 0));
+}
+
+/** The number after the highest footnote the note uses or defines. */
+export function nextFootnoteNumber(note: string): number {
+	const used = (note.match(/\[\^\d+\]/g) ?? []).map((label) =>
+		Number(label.slice(2, -1))
+	);
+	return Math.max(0, ...used) + 1;
 }
 
 /**

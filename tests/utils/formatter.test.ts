@@ -48,6 +48,7 @@ function insert(
 ) {
 	const fake = fakeEditor(note);
 	insertCitation(fake.editor, result, {
+		style: "apa",
 		format: "both",
 		addToReferences: true,
 		referencesHeading: "## References",

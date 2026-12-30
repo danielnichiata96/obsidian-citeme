@@ -61,6 +61,20 @@
 		"vancouver-author-date": "Vancouver (Author-Date)",
 		"zeitschrift-fur-soziologie": "Zeitschrift für Soziologie"
 	},
+	"noteStyles": [
+		"aglc",
+		"annales",
+		"bluebook",
+		"chicago-note",
+		"iso690-note-fr",
+		"juristische-zitierweise",
+		"le-tapuscrit-note",
+		"mcgill",
+		"mhra",
+		"oscola",
+		"presses-univ-rennes",
+		"universite-bordeaux-droit"
+	],
 	"formattedFields": [
 		"inText",
 		"reference"

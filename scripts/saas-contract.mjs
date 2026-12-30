@@ -39,8 +39,10 @@ export function hasSaasSource(saasRoot) {
 
 export function readSaasContract(saasRoot) {
 	const paths = saasPaths(saasRoot);
+	const styleLoader = readFileSync(paths.styleLoader, "utf8");
 	return {
-		styles: extractCuratedStyles(readFileSync(paths.styleLoader, "utf8")),
+		styles: extractCuratedStyles(styleLoader),
+		noteStyles: extractNoteStyles(styleLoader),
 		formattedFields: extractInterfaceFields(
 			readFileSync(paths.citationTypes, "utf8"),
 			"ApiFormattedCitation"
@@ -74,6 +76,16 @@ function extractCuratedStyles(source) {
 			.sort()
 			.map((slug) => [slug, styles[slug]])
 	);
+}
+
+/** Styles whose in-text citation is a footnote's text, sorted. */
+function extractNoteStyles(source) {
+	const entry = /^\s*'([a-z0-9-]+)':\s*\{[^}]*?citationFormat:\s*'note'/gm;
+	const slugs = [...source.matchAll(entry)].map((match) => match[1]);
+	if (slugs.length === 0) {
+		throw new Error("Could not read the note styles from style-loader.ts");
+	}
+	return slugs.sort();
 }
 
 /** Required (non-optional) field names of an exported interface, sorted. */
