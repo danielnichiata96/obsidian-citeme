@@ -163,6 +163,15 @@ describe("the books only switch", () => {
 		expect(off.has("sourceType")).toBe(false);
 	});
 
+	it.each([
+		"10.1007/978-3-319-24277-4",
+		"https://www.nature.com/articles/nature14539",
+	])("does not narrow what names its work: %s", async (query) => {
+		const modal = openModal(query);
+		const sent = await search(modal, () => switchIn(modal).click());
+		expect(sent.has("sourceType")).toBe(false);
+	});
+
 	it("starts off, sits above the results and gives the focus back to the input", () => {
 		const modal = openModal();
 		const box = switchIn(modal);
@@ -181,7 +190,17 @@ describe("the books only switch", () => {
 	});
 
 	it("names the switch when there is no such book", async () => {
-		network.respond = async () => answer();
+		// Finding none, the server answers with articles and says so.
+		network.respond = async () => {
+			const found = answer("An article");
+			return {
+				...found,
+				json: {
+					success: true,
+					data: { ...found.json.data, meta: { fallback: { from: "book" } } },
+				},
+			};
+		};
 		const modal = openModal("deep learning lecun");
 		switchIn(modal).click();
 		await vi.advanceTimersByTimeAsync(2000);

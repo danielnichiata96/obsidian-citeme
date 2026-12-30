@@ -3,6 +3,7 @@ import { CitationResult, searchCitations } from "../api";
 import type { QuotaInfo } from "../utils/access";
 import { formatAuthorList } from "../utils/citation-result";
 import { BOOK_SOURCE_TYPE, SEARCH_DEBOUNCE_MS } from "../utils/constants";
+import { hasDoi } from "../utils/doi";
 import type { CiteMeSettings } from "../utils/settings-migration";
 
 const MIN_QUERY_LENGTH = 3;
@@ -91,7 +92,9 @@ export class CiteMeSearchModal extends SuggestModal<CitationResult> {
 		}
 
 		const style = this.styleOverride ?? this.settings.defaultStyle;
-		const { booksOnly } = this;
+		// A DOI or an address names its work, book or not.
+		const booksOnly =
+			this.booksOnly && !hasDoi(query) && !/^\s*https?:\/\//i.test(query);
 		this.showSearching();
 
 		return new Promise((resolve) => {

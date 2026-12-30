@@ -1,5 +1,5 @@
 import { requestUrl } from "obsidian";
-import { CITEME_SOURCE_HEADER } from "./utils/constants";
+import { BOOK_SOURCE_TYPE, CITEME_SOURCE_HEADER } from "./utils/constants";
 import type { QuotaInfo } from "./utils/access";
 import { extractQuotaInfo } from "./utils/headers";
 import {
@@ -33,6 +33,11 @@ export interface SearchParams {
 	yearMax?: number;
 	sourceType?: string;
 	sortBy?: string;
+}
+
+interface SearchData {
+	citations?: unknown;
+	meta?: { fallback?: { from?: unknown } };
 }
 
 export type CiteMeApiErrorCode = "network" | "quota_exceeded" | "api";
@@ -105,7 +110,7 @@ export async function searchCitations(
 		json &&
 		typeof json === "object" &&
 		(json as { success?: unknown }).success
-			? (json as { data?: { citations?: unknown } }).data
+			? (json as { data?: SearchData }).data
 			: undefined;
 	if (!data || !Array.isArray(data.citations)) {
 		throw new CiteMeApiError(
@@ -117,8 +122,12 @@ export async function searchCitations(
 		);
 	}
 
+	// Asked for books and finding none, the server answers with articles.
+	const isInstead =
+		params.sourceType === BOOK_SOURCE_TYPE &&
+		data.meta?.fallback?.from === BOOK_SOURCE_TYPE;
 	return {
-		citations: data.citations.map((citation) =>
+		citations: (isInstead ? [] : data.citations).map((citation) =>
 			normalizeCitationResult(citation, params.style)
 		),
 		quota,
