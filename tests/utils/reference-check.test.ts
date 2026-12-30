@@ -299,18 +299,43 @@ describe("text the note hides", () => {
 		["quoted in a code block", "```md\n> ```\n```"],
 		["open in indented code", "Type:\n\n    ```"],
 		["open in indented code below a quoted list", "> - Type:\n\n    ```"],
+		[
+			"open in indented code below a list and a callout",
+			"- Type:\n\n> [!note] Tip\n> Mine.\n\n     ```",
+		],
 		["closed in indented code", "    ```\n    a %% b\n    ```"],
 		["of a list item", "1. Run:\n\n    ```\n   a %% b\n    ```"],
+		[
+			"of a list item with a quote in it",
+			"- Run:\n  > Mine.\n\n     ```\n   a %% b\n     ```",
+		],
+		[
+			"of a list item that starts with a quote",
+			"- > Run:\n\n     ```\n   a %% b\n     ```",
+		],
 		["of a callout", "> Run:\n>    ```\n>    a %% b\n>    ```"],
 		["of a footnote", "[^1]: Run:\n\n    ```\n    a %% b\n    ```"],
 	])("does not go on past a code fence %s", (_where, code) => {
 		expect(extract(`${code}\n\n## References\n\n${doe}`)).toBe(doe);
 	});
 
+	it("reads a quote on its own, whatever list the one above it has", () => {
+		const list = `> - Mine\n\n>     \`\`\`\n>\n> ${doe}`;
+		expect(extract(`## References\n\n${list}`)).toContain(doe);
+	});
+
 	it.each([
 		["three spaces into a callout", "> ```\n> a\n>    ```\n> Done."],
 		["behind a tab in a callout", ">\t```\n>\ta\n>\t```\n>\n> Done."],
 		["with a fence in it", "> - Run\n\n  ```md\n    ```\n```\n\nDone."],
+		[
+			"with a fence in it, below a list and a callout",
+			"- Run\n\n> Tip.\n\n  ```md\n     ```\n```\n\nDone.",
+		],
+		[
+			"with a fence in it, below a quote in a quote",
+			"> - Run\n>\n> > Tip.\n>\n>   ```md\n>      ```\n> ```\n>\n> Done.",
+		],
 	])("sees the comments below code %s", (_where, code) => {
 		const note = `${code} %% PRIVATE %%\n`;
 		expect(visibleText(note, 0, note.length)).toMatch(/Done\.$/);

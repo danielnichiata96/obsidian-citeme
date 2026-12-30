@@ -111,13 +111,18 @@ function withoutEndSpaces(text: string): string {
 	return text.slice(0, end);
 }
 
-interface Line extends Range {
+interface Columns {
+	/** Columns in front of a list mark, or of the content if it has none. */
+	outdent: number;
+	/** Columns in front of the content. */
+	indent: number;
+}
+
+interface Line extends Range, Columns {
 	/** How many quotes it is in. */
 	quotes: number;
-	/** Columns in front of its list mark, or of its content if it has none. */
-	outdent: number;
-	/** Columns in front of its content. */
-	indent: number;
+	/** The columns in front of each of those quotes. */
+	outer: Columns[];
 	/** What follows the quote and list marks. */
 	content: string;
 }
@@ -173,14 +178,15 @@ function readParts(note: string, view: View): NoteParts {
 	for (let i = 0; i < lines.length; i++) {
 		const line = lines[i];
 		if (line.to < at) continue;
-		// A list ends with the quote it is in.
+		// A list ends with the quote it is in, and at a quote to its left.
 		items.splice(line.quotes + 1);
-		if (line.content) {
-			const isItem = line.outdent < line.indent;
-			items[line.quotes] = isItem
-				? line.indent
-				: Math.min(items[line.quotes] ?? 0, line.indent);
-		}
+		const filled = line.content ? [...line.outer, line] : line.outer;
+		filled.forEach(({ outdent, indent }, quotes) => {
+			const isItem = outdent < indent;
+			items[quotes] = isItem
+				? indent
+				: Math.min(items[quotes] ?? 0, indent);
+		});
 		const item = items[line.quotes] ?? 0;
 		// The editor goes on looking past the item that a block is in.
 		const holder = isEditor ? 0 : item;
@@ -306,19 +312,23 @@ function closingFence(
 	return Infinity;
 }
 
+function readColumns(marks: string): Columns {
+	const columns = marks.replace(/\t/g, "    ");
+	return { outdent: columns.search(/\S|$/), indent: columns.length };
+}
+
 function readLines(note: string): Line[] {
 	let from = 0;
 	return note.split("\n").map((text) => {
 		const [marks] = QUOTE_AND_LIST_MARKS.exec(text) as RegExpExecArray;
-		const columns = marks
-			.slice(marks.lastIndexOf(">") + 1)
-			.replace(/\t/g, "    ");
+		const outer = marks.split(">").map(readColumns);
+		const own = outer.pop() as Columns;
 		const line = {
 			from,
 			to: from + text.length,
-			quotes: marks.split(">").length - 1,
-			outdent: columns.search(/\S|$/),
-			indent: columns.length,
+			quotes: outer.length,
+			outer,
+			...own,
 			content: text.slice(marks.length),
 		};
 		from = line.to + 1;
