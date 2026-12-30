@@ -3,6 +3,7 @@ import {
 	FORMATTED_FIELDS,
 	normalizeCitationResult,
 } from "../../src/utils/citation-result";
+import { BOOK_SOURCE_TYPE } from "../../src/utils/constants";
 import {
 	hasLiveSaasContract,
 	loadLiveSaasContract,
@@ -55,6 +56,10 @@ describe("CiteMe API contract", () => {
 		for (const field of FORMATTED_FIELDS) {
 			expect(saasContract.formattedFields).toContain(field);
 		}
+	});
+
+	it("limits a search with a source type the API knows", () => {
+		expect(saasContract.sourceTypes).toContain(BOOK_SOURCE_TYPE);
 	});
 
 	it("maps a live result to insertable Markdown", () => {

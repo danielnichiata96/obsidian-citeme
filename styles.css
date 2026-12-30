@@ -1,3 +1,17 @@
+.citeme-books-only {
+	display: flex;
+	align-items: center;
+	align-self: flex-start;
+	padding: var(--size-4-2) var(--size-4-6);
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+}
+
+/* On a phone the switch is the first thing in the sheet. */
+.is-phone .citeme-books-only {
+	padding-top: var(--size-4-4);
+}
+
 .citeme-result {
 	padding: 4px 0;
 }

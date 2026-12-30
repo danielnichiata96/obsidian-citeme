@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { network, type SuggestModal } from "../mocks/obsidian";
+import { FakeElement, network, type SuggestModal } from "../mocks/obsidian";
 import { CiteMeSearchModal } from "../../src/modals/search-modal";
 import { DEFAULT_SETTINGS } from "../../src/utils/constants";
 
@@ -120,5 +120,73 @@ describe("what the search box says while it has no results to show", () => {
 		await vi.advanceTimersByTimeAsync(2000);
 
 		expect(onApiError.mock.calls[0][0].message).toBe("Query too long");
+	});
+});
+
+describe("the books only switch", () => {
+	const requests: URL[] = [];
+	const search = async (modal: SuggestModal<unknown>, act: () => void) => {
+		requests.length = 0;
+		act();
+		expect(modal.shown.message).toBe("Searching…");
+		await vi.advanceTimersByTimeAsync(2000);
+		expect(requests).toHaveLength(1);
+		return requests[0].searchParams;
+	};
+	const switchIn = (modal: SuggestModal<unknown>) => {
+		const box = modal.modalEl
+			.all()
+			.find((element) => element.type === "checkbox");
+		if (!box) throw new Error("no switch");
+		return box;
+	};
+
+	beforeEach(() => {
+		network.respond = async (url) => {
+			requests.push(new URL(url));
+			return answer("Research design");
+		};
+	});
+
+	it("repeats the search for books, and for everything when it goes off", async () => {
+		const modal = openModal();
+		const typed = await search(modal, () =>
+			modal.typeQuery("research design")
+		);
+		expect(typed.has("sourceType")).toBe(false);
+
+		const on = await search(modal, () => switchIn(modal).click());
+		expect(on.get("sourceType")).toBe("book");
+		expect(on.get("q")).toBe("research design");
+
+		const off = await search(modal, () => switchIn(modal).click());
+		expect(off.has("sourceType")).toBe(false);
+	});
+
+	it("starts off, sits above the results and gives the focus back to the input", () => {
+		const modal = openModal();
+		const box = switchIn(modal);
+		expect(box.checked).toBe(false);
+		expect(box.parent?.textContent()).toBe("Books only");
+		const { children } = modal.modalEl;
+		expect(children.indexOf(box.parent as FakeElement)).toBe(
+			children.indexOf(modal.resultContainerEl) - 1
+		);
+
+		box.focus();
+		box.click();
+		expect(FakeElement.active).toBe(modal.inputEl);
+		// Nothing typed yet: nothing to search.
+		expect(modal.shown.message).toMatch(/^Type /);
+	});
+
+	it("names the switch when there is no such book", async () => {
+		network.respond = async () => answer();
+		const modal = openModal("deep learning lecun");
+		switchIn(modal).click();
+		await vi.advanceTimersByTimeAsync(2000);
+		expect(modal.shown.message).toBe(
+			'No books for "deep learning lecun". Turn off "Books only" to search everything.'
+		);
 	});
 });

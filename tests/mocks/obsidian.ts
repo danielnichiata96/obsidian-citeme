@@ -47,8 +47,14 @@ export class FakeElement {
 		child.parent = this;
 		this.children.push(child);
 	}
+	/** Moves `sibling` in front of this element, like the DOM does. */
 	before(sibling: FakeElement): void {
 		if (!this.parent) return;
+		if (sibling.parent) {
+			sibling.parent.children = sibling.parent.children.filter(
+				(child) => child !== sibling
+			);
+		}
 		sibling.parent = this.parent;
 		this.parent.children.splice(
 			this.parent.children.indexOf(this),

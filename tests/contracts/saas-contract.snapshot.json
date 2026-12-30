@@ -79,6 +79,16 @@
 		"inText",
 		"reference"
 	],
+	"sourceTypes": [
+		"auto",
+		"paper",
+		"book",
+		"thesis",
+		"doi",
+		"pmid",
+		"arxiv",
+		"webpage"
+	],
 	"anonymousDailyHeaders": [
 		"X-RateLimit-Daily-Limit",
 		"X-RateLimit-Daily-Remaining",

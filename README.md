@@ -13,6 +13,7 @@ Search scholarly databases, insert formatted citations, and check whether the re
 - **References management** - Automatically builds and maintains a References section in your notes
 - **Duplicate detection** - Lists a work once, matched by its DOI or by title, year and author
 - **Reference check** - Checks the references in a note against scholarly databases and marks each one found, to review, or not found
+- **Books only** - Limit a search to books with one click
 - **DOI lookup** - Search directly by DOI for precise results
 - **Usage visibility** - Shows your searches in the last 24 hours in the Obsidian status bar
 - **Mobile compatible** - Works on both desktop and mobile Obsidian
@@ -45,6 +46,7 @@ Copy `main.js`, `manifest.json`, and `styles.css` to your vault at `.obsidian/pl
 - **Command palette**: Open command palette (Cmd/Ctrl+P) and type "Search citations"
 - **Ribbon icon**: Click the book icon in the left sidebar
 - **Right-click menu**: Select text, right-click, and choose "Search citation for selected text". The citation takes the place of the selected words; undo brings them back
+- **Books only**: Turn on the switch under the search box to leave articles out (Tab, then Space, on the keyboard). It is off again the next time you open the search
 
 ### Insert Modes
 

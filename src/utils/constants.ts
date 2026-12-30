@@ -99,12 +99,8 @@ export const SORT_OPTIONS: Record<string, string> = {
 	citations: "Citations",
 };
 
-export const SOURCE_TYPES: Record<string, string> = {
-	auto: "Auto",
-	paper: "Paper",
-	book: "Book",
-	thesis: "Thesis",
-};
+/** `sourceType` of a search for books only. */
+export const BOOK_SOURCE_TYPE = "book";
 
 export const INSERT_FORMATS: Record<string, string> = {
 	both: "In-text at cursor + bibliography in References",

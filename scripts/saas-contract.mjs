@@ -15,6 +15,7 @@ export function saasPaths(saasRoot) {
 	return {
 		styleLoader: resolve(saasRoot, "lib/citations/parser/style-loader.ts"),
 		citationTypes: resolve(saasRoot, "types/citation.ts"),
+		validationConstants: resolve(saasRoot, "lib/validation/constants.ts"),
 		anonymousCiteQuota: resolve(saasRoot, "lib/quota/cite-anonymous.ts"),
 		referenceCheckTypes: resolve(saasRoot, "types/reference-check.ts"),
 		referenceCheckClassification: resolve(
@@ -46,6 +47,10 @@ export function readSaasContract(saasRoot) {
 		formattedFields: extractInterfaceFields(
 			readFileSync(paths.citationTypes, "utf8"),
 			"ApiFormattedCitation"
+		),
+		sourceTypes: extractStringArray(
+			readFileSync(paths.validationConstants, "utf8"),
+			"VALID_SOURCE_TYPES"
 		),
 		anonymousDailyHeaders: extractDailyHeaders(
 			readFileSync(paths.anonymousCiteQuota, "utf8")

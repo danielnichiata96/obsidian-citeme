@@ -9,6 +9,8 @@ export interface SaasContractSnapshot {
 	noteStyles: string[];
 	/** Required fields of each result's `formatted` object. */
 	formattedFields: string[];
+	/** Values `sourceType` accepts in GET /api/v1/cite. */
+	sourceTypes: string[];
 	/** Rate-limit headers GET /api/v1/cite sends to anonymous callers. */
 	anonymousDailyHeaders: string[];
 	/** What POST /api/v1/reference-check reports and how it limits anonymous use. */

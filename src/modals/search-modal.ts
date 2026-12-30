@@ -2,7 +2,7 @@ import { App, SuggestModal } from "obsidian";
 import { CitationResult, searchCitations } from "../api";
 import type { QuotaInfo } from "../utils/access";
 import { formatAuthorList } from "../utils/citation-result";
-import { SEARCH_DEBOUNCE_MS } from "../utils/constants";
+import { BOOK_SOURCE_TYPE, SEARCH_DEBOUNCE_MS } from "../utils/constants";
 import type { CiteMeSettings } from "../utils/settings-migration";
 
 const MIN_QUERY_LENGTH = 3;
@@ -19,6 +19,8 @@ export class CiteMeSearchModal extends SuggestModal<CitationResult> {
 	private initialQuery: string;
 	private styleOverride: string | null;
 	private currentRequestId = 0;
+	/** Off at each opening: left on, it would hide every article next time. */
+	private booksOnly = false;
 
 	constructor(
 		app: App,
@@ -47,12 +49,27 @@ export class CiteMeSearchModal extends SuggestModal<CitationResult> {
 	}
 
 	onOpen(): void {
+		this.addBooksSwitch();
 		void super.onOpen();
 		if (this.initialQuery) {
 			const inputEl = this.inputEl;
 			inputEl.value = this.initialQuery;
 			inputEl.dispatchEvent(new Event("input"));
 		}
+	}
+
+	private addBooksSwitch(): void {
+		const label = this.modalEl.createEl("label", {
+			cls: "citeme-books-only",
+		});
+		const box = label.createEl("input", { type: "checkbox" });
+		label.appendText("Books only");
+		this.resultContainerEl.before(label);
+		box.addEventListener("change", () => {
+			this.booksOnly = box.checked;
+			this.inputEl.dispatchEvent(new Event("input"));
+			this.inputEl.focus();
+		});
 	}
 
 	getSuggestions(
@@ -74,6 +91,7 @@ export class CiteMeSearchModal extends SuggestModal<CitationResult> {
 		}
 
 		const style = this.styleOverride ?? this.settings.defaultStyle;
+		const { booksOnly } = this;
 		this.showSearching();
 
 		return new Promise((resolve) => {
@@ -96,6 +114,9 @@ export class CiteMeSearchModal extends SuggestModal<CitationResult> {
 								query,
 								style,
 								limit: this.settings.defaultLimit,
+								sourceType: booksOnly
+									? BOOK_SOURCE_TYPE
+									: undefined,
 								sortBy: this.settings.sortBy,
 							},
 							this.settings.apiBaseUrl
@@ -107,7 +128,9 @@ export class CiteMeSearchModal extends SuggestModal<CitationResult> {
 						}
 
 						this.onQuotaUpdate(response.quota);
-						this.emptyStateText = `No results for "${query.trim()}".`;
+						this.emptyStateText = booksOnly
+							? `No books for "${query.trim()}". Turn off "Books only" to search everything.`
+							: `No results for "${query.trim()}".`;
 						this.lastResults = response.citations;
 						this.pendingResolve = null;
 						resolve(this.lastResults);
