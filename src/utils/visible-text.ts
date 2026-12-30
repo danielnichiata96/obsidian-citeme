@@ -150,7 +150,7 @@ function readParts(note: string, view: View): NoteParts {
 	let end = note.length;
 	/** The note has been read up to here. */
 	let at = 0;
-	/** The indent of the list item we are in. The editor looks past items. */
+	/** The indent of the list item we are in. */
 	let item = 0;
 	/** Where the "%%" is that is open in the editor, or -1. */
 	let opened = -1;
@@ -173,16 +173,24 @@ function readParts(note: string, view: View): NoteParts {
 	for (let i = 0; i < lines.length; i++) {
 		const line = lines[i];
 		if (line.to < at) continue;
-		if (!isEditor && line.content) {
+		if (line.content) {
 			const isItem = line.outdent < line.indent;
 			item = isItem ? line.indent : Math.min(item, line.indent);
 		}
+		// The editor goes on looking past the item that a block is in.
+		const holder = isEditor ? 0 : item;
 
 		const start = Math.max(at, line.to - line.content.length);
 		const fence = FENCE.exec(note.slice(start, line.to));
 		if (fence) {
-			const limit = containerEnd(lines, i, item);
-			const close = closingFence(lines, i, fence[1] ?? fence[2], limit);
+			// Four columns further in it is indented code, closed by its indent.
+			const codeIndent = Math.max(item, line.quotes ? 1 : 0) + 4;
+			const isIndented = line.outdent >= codeIndent;
+			const own = isIndented ? codeIndent : item;
+			const outer = isIndented ? codeIndent : holder;
+			const mark = fence[1] ?? fence[2];
+			const close = closingFence(lines, i, mark, own, outer);
+			const limit = containerEnd(lines, i, outer, close);
 			take(blocks, line.from, close, limit);
 			continue;
 		}
@@ -210,7 +218,7 @@ function readParts(note: string, view: View): NoteParts {
 			} else if (mark === "<!--") {
 				if (isBlock || isEditor) take(comments, from, close);
 			} else if (isBlock) {
-				const limit = containerEnd(lines, i, item);
+				const limit = containerEnd(lines, i, holder, close);
 				if (mark === "$$") take(blocks, line.from, close, limit);
 				else take(comments, from, close, limit);
 			}
@@ -240,30 +248,51 @@ function finder(note: string, pattern: RegExp): Finder {
 	};
 }
 
-/** Where the quote or list item that line `i` is in ends, or Infinity. */
-function containerEnd(lines: Line[], i: number, item: number): number {
-	const { quotes } = lines[i];
-	if (!quotes && !item) return Infinity;
+/** Whether a line is out of the quote, or left of the indent, of another. */
+function isOutside(line: Line, { quotes }: Line, indent: number): boolean {
+	return line.quotes < quotes || (!!line.content && line.outdent < indent);
+}
+
+/**
+ * Where the quote or list item that line `i` is in ends, or Infinity. No line
+ * past `close` is read: from every block of a long callout that is too many.
+ */
+function containerEnd(
+	lines: Line[],
+	i: number,
+	indent: number,
+	close: number
+): number {
+	if (!lines[i].quotes && !indent) return Infinity;
 	let next = i + 1;
-	for (; next < lines.length; next++) {
-		const line = lines[next];
-		if (line.quotes < quotes) break;
-		if (line.content && line.outdent < item) break;
+	while (
+		next < lines.length &&
+		lines[next].from < close &&
+		!isOutside(lines[next], lines[i], indent)
+	) {
+		next++;
 	}
 	return lines[next - 1].to;
 }
 
-/** Where the line ends that closes the fence on line `i`, or Infinity. */
+/**
+ * Where the line ends that closes the fence on line `i`, or Infinity. It is in
+ * the same quote and less than four columns further in than the text there.
+ */
 function closingFence(
 	lines: Line[],
 	i: number,
 	mark: string,
-	limit: number
+	item: number,
+	indent: number
 ): number {
-	for (let j = i + 1; j < lines.length && lines[j].to <= limit; j++) {
-		const { content, outdent, indent, to } = lines[j];
+	for (let j = i + 1; j < lines.length; j++) {
+		if (isOutside(lines[j], lines[i], indent)) break;
+		const { quotes, content, outdent, indent: before, to } = lines[j];
 		const isClosing =
-			outdent === indent &&
+			quotes === lines[i].quotes &&
+			outdent === before &&
+			outdent < item + 4 &&
 			content.startsWith(mark) &&
 			!content.split(mark[0]).join("").trim();
 		if (isClosing) return to;

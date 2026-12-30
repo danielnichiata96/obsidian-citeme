@@ -206,7 +206,7 @@ describe("numbered styles", () => {
 
 	it("continue the numbers of a list in a callout, below it", () => {
 		const callout =
-			"> [!quote]- My list\n> [2] B. Foo. Bar.\n> [1] A. Foo. Baz.\n> Last read in May.";
+			"> [!quote]- My list\n> [2] B. Foo. Bar.\n>\n> %%\n> ask\n> %%\n> [1] A. Foo. Baz.\n> Last read in May.";
 		const note = open(`New |\n\n## References\n\n${callout}\n`, {
 			style: "ieee",
 		});

@@ -162,14 +162,20 @@ export function readEntries(
 		isOpen = true;
 		entries.push(above);
 	}
+	/** Where the quote ends that the last entry is in. */
+	let quoteEnd = 0;
 	for (const entry of entries) {
+		if (!entry.isQuoted) continue;
+		quoteEnd = Math.max(quoteEnd, entry.endLine);
+		// Code and comments are blank here, with the quote marks before them.
 		while (
-			entry.isQuoted &&
-			entry.endLine < endLine &&
-			QUOTE_MARKS.test(lines[entry.endLine])
+			quoteEnd < endLine &&
+			(QUOTE_MARKS.test(lines[quoteEnd]) ||
+				lines[quoteEnd].includes(GONE))
 		) {
-			entry.endLine++;
+			quoteEnd++;
 		}
+		entry.endLine = quoteEnd;
 	}
 	return entries;
 }

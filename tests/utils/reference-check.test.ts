@@ -294,6 +294,18 @@ describe("text the note hides", () => {
 		expect(extract(`## References\n\n${entries}`)).toBe(entries);
 	});
 
+	it.each([
+		["shown in a code block", "```md\n    ```\n```"],
+		["quoted in a code block", "```md\n> ```\n```"],
+		["open in indented code", "Type:\n\n    ```"],
+		["closed in indented code", "    ```\n    a %% b\n    ```"],
+		["of a list item", "1. Run:\n\n    ```\n   a %% b\n    ```"],
+		["of a callout", "> Run:\n>    ```\n>    a %% b\n>    ```"],
+		["of a footnote", "[^1]: Run:\n\n    ```\n    a %% b\n    ```"],
+	])("does not go on past a code fence %s", (_where, code) => {
+		expect(extract(`${code}\n\n## References\n\n${doe}`)).toBe(doe);
+	});
+
 	it("is looked for only once in a long note", () => {
 		// Looking for the next mark from each line on took 23 seconds here.
 		const note = `${"Up 5% a year.\n".repeat(50000)}\n## References\n\n${doe}`;

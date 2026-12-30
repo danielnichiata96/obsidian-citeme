@@ -350,6 +350,7 @@ describe("what is under the heading but not in the list", () => {
 		["an HTML comment", "<!--\nAdams, A.\n\nZola, E.\n-->"],
 		["a math block", "$$\nA\n\nZ\n$$"],
 		["a callout", "> [!note] Mine\n> Adams, A.\n>\n> Zola, E."],
+		["a callout that ends in code", "> Adams, A.\n>\n> ```\n> a\n> ```"],
 		["code right below an entry", "Kuhn, T.\n```\na\n\nb\n```"],
 		["math right below an entry", "Kuhn, T.\n$$\na\n\nb\n$$"],
 	])("a reference is never put inside %s", (_what, block) => {
@@ -365,6 +366,19 @@ describe("what is under the heading but not in the list", () => {
 		["a math block", "$$\n10.1038/nature14539\n$$"],
 	])("a work named only in %s is not listed yet", (_what, block) => {
 		expect(under(block)).toContain(lecun.formatted.reference);
+	});
+
+	it("goes below a long callout at once", () => {
+		// Looking for the end of the callout from each entry, or from each
+		// code block, took over ten seconds here.
+		const callout = Array.from(
+			{ length: 20000 },
+			(_, i) => `> Adams, A. Part ${i}.\n>\n> \`\`\`\n> a\n> \`\`\``
+		).join("\n>\n");
+		const start = performance.now();
+		const below = under(callout).split(callout)[1];
+		expect(below).toBe(`\n\n${lecun.formatted.reference}\n`);
+		expect(performance.now() - start).toBeLessThan(3000);
 	});
 
 	it("a work in a callout is listed: the reader sees it there", () => {
