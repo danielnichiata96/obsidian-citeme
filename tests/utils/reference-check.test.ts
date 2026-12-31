@@ -257,6 +257,11 @@ describe("text the note hides", () => {
 		["a comment in a callout", "> %%\n> PRIVATE\n> %%"],
 		["a code block", "```dataview\nLIST PRIVATE\n```"],
 		["a math block", "$$\nPRIVATE\n$$"],
+		[
+			"a comment with a line to the left of its list item",
+			"- %%\nPRIVATE\n  %%",
+		],
+		["math that ends to the left of its list item", "- $$\n  PRIVATE\n$$"],
 	])("%s between two entries stays in the note", (_what, hidden) => {
 		const text = extract(`## References\n\n${doe}\n\n${hidden}\n\n${roe}`);
 		expect(text).not.toContain("PRIVATE");
@@ -313,15 +318,30 @@ describe("text the note hides", () => {
 			"of a list item that starts with a quote",
 			"- > Run:\n\n     ```\n   a %% b\n     ```",
 		],
+		[
+			"of a list item, with lines to its left",
+			"- Run:\n  ```sql\n#a\n%% a %%\n--\n  ```",
+		],
+		[
+			"of a list item, with quoted lines to its left",
+			"- Run:\n  ```\n>\n> # a\n  ```",
+		],
+		[
+			"of a list item, with empty lines and a quoted one",
+			"- Run:\n\n  ```\n\n\n  > <!-- a\n  ```",
+		],
+		["to the left of a list item", "1. Run:\n\n  ```\na\n  ```"],
 		["of a callout", "> Run:\n>    ```\n>    a %% b\n>    ```"],
 		["of a footnote", "[^1]: Run:\n\n    ```\n    a %% b\n    ```"],
 	])("does not go on past a code fence %s", (_where, code) => {
 		expect(extract(`${code}\n\n## References\n\n${doe}`)).toBe(doe);
 	});
 
-	it("reads a quote on its own, whatever list the one above it has", () => {
-		const list = `> - Mine\n\n>     \`\`\`\n>\n> ${doe}`;
-		expect(extract(`## References\n\n${list}`)).toContain(doe);
+	it.each([
+		["in a quote, whatever list the one above it has", "> - a\n\n>     ```\n>\n> "],
+		["below code with a line left of its list item", "- ```\na\n  ```\n  "],
+	])("reads an entry %s", (_where, above) => {
+		expect(extract(`## References\n\n${above}${doe}`)).toContain(doe);
 	});
 
 	it.each([
@@ -336,6 +356,39 @@ describe("text the note hides", () => {
 			"with a fence in it, below a quote in a quote",
 			"> - Run\n>\n> > Tip.\n>\n>   ```md\n>      ```\n> ```\n>\n> Done.",
 		],
+		[
+			"with a fence in it, in the quote of a new list item",
+			"- > - Run\n- >   ```md\n  >      ```\n  > ```\n  >\n  > Done.",
+		],
+		[
+			"with a line that lacks its quote mark",
+			"> ```\n$$a$$\n> ```\n> Done.",
+		],
+		[
+			"with a fence left of its list item",
+			"1. ```md\n   x\n ```\n```\nDone.",
+		],
+		["that only the editor closes", "- ```\n\na\n  ```\nDone."],
+		["open in the list item above", "- ```\n- Done."],
+		["open in the quote of the list item above", "- > ```\n- > Done."],
+		[
+			"open in a list item below a nested one",
+			"- a\n  - b\nc\n\n  ```\n\nDone.",
+		],
+		["open in a quote", "> ```\n> a\n\nDone."],
+		["open in a list item above a heading", "- ```\n# Done."],
+		["open in a list item above a comment", "- ```\n%%\na\n%%\nDone."],
+		["open in a quote above a list", "> ```\n- Done."],
+		["open in a quote above a remark", "> ```\n<!-- a -->\nDone."],
+		["open in a quote above math", "> ```\n$$\na\n$$\nDone."],
+		["open in a quote above a line", "> ```\n> a\n---\nDone."],
+		["open in a list item above a line", "- ```\n  a\n***\nDone."],
+		["open in a quote above indented code", "> ```\n> a\n    b\n> Done."],
+		[
+			"with an indented line that lacks its quote mark",
+			"- > ```\n  > a\n    b\n  > ```\n  > Done.",
+		],
+		["that only shows a fence", "    ```\nDone."],
 	])("sees the comments below code %s", (_where, code) => {
 		const note = `${code} %% PRIVATE %%\n`;
 		expect(visibleText(note, 0, note.length)).toMatch(/Done\.$/);

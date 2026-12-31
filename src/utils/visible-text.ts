@@ -127,10 +127,22 @@ interface Line extends Range, Columns {
 	content: string;
 }
 
+/** What a block is in: quotes, and in them a list item or indented code. */
+interface Holder {
+	/** The line that the block starts on. */
+	first: Line;
+	/** Columns in front of the text of the list item or indented code. */
+	indent: number;
+	isCode: boolean;
+}
+
 const FRONTMATTER = /^---[ \t]*\n(?:[^]*?\n)?---[ \t]*(?=\n|$)/;
 const QUOTE_AND_LIST_MARKS =
 	/^(?:[ \t]*(?:>|(?:[-*+]|\d{1,9}[.)])(?=[ \t])))*[ \t]*/;
 const FENCE = /^(?:(`{3,})[^`]*|(~{3,}).*)$/;
+/** A heading, a line across, or a comment that goes on below. */
+const HEADING_LINE_OR_COMMENT =
+	/^(?:#{1,6}(?:\s|$)|([-*_])(?:[ \t]*\1){2,}[ \t]*$|%%[^%]*$)/;
 
 /** What makes a mark plain text: a backslash, code, and in the editor a link. */
 const ESCAPE_OR_CODE = /\\.|(`+)(?!`).*?[^`]\1(?!`)|`+/.source;
@@ -155,8 +167,8 @@ function readParts(note: string, view: View): NoteParts {
 	let end = note.length;
 	/** The note has been read up to here. */
 	let at = 0;
-	/** The indent of the list item we are in, by the quotes around it. */
-	const items: number[] = [];
+	/** The indents of the list items we are in, by the quotes around them. */
+	const lists: number[][] = [];
 	/** Where the "%%" is that is open in the editor, or -1. */
 	let opened = -1;
 
@@ -178,18 +190,26 @@ function readParts(note: string, view: View): NoteParts {
 	for (let i = 0; i < lines.length; i++) {
 		const line = lines[i];
 		if (line.to < at) continue;
-		// A list ends with the quote it is in, and at a quote to its left.
-		items.splice(line.quotes + 1);
+		lists.splice(line.quotes + 1);
 		const filled = line.content ? [...line.outer, line] : line.outer;
-		filled.forEach(({ outdent, indent }, quotes) => {
-			const isItem = outdent < indent;
-			items[quotes] = isItem
-				? indent
-				: Math.min(items[quotes] ?? 0, indent);
+		filled.forEach((columns, quotes) => {
+			const items = (lists[quotes] ??= []);
+			if (!goesOnInItem(lines, i, quotes)) {
+				while (columns.outdent < last(items)) items.pop();
+			}
+			if (isItem(columns)) {
+				items.push(columns.indent);
+				// The quotes in it are not those of the item above.
+				lists.splice(quotes + 1);
+			}
 		});
-		const item = items[line.quotes] ?? 0;
-		// The editor goes on looking past the item that a block is in.
-		const holder = isEditor ? 0 : item;
+		const item = last(lists[line.quotes]);
+		const holder: Holder = {
+			first: line,
+			// The editor goes on looking past the item that a block is in.
+			indent: isEditor ? 0 : item,
+			isCode: false,
+		};
 
 		const start = Math.max(at, line.to - line.content.length);
 		const fence = FENCE.exec(note.slice(start, line.to));
@@ -197,12 +217,12 @@ function readParts(note: string, view: View): NoteParts {
 			// Four columns further in it is indented code, closed by its indent.
 			const textIndent = Math.max(item, line.quotes ? 1 : 0);
 			const codeIndent = textIndent + 4;
-			const isIndented = line.outdent >= codeIndent;
-			const own = isIndented ? codeIndent : textIndent;
-			const outer = isIndented ? codeIndent : holder;
+			const isCode = line.outdent >= codeIndent;
+			const own = isCode ? codeIndent : textIndent;
+			if (isCode) Object.assign(holder, { indent: own, isCode });
 			const mark = fence[1] ?? fence[2];
-			const close = closingFence(lines, i, mark, own, outer);
-			const limit = containerEnd(lines, i, outer, close);
+			const close = closingFence(lines, i, mark, own, holder);
+			const limit = holderEnd(lines, i, holder, close);
 			take(blocks, line.from, close, limit);
 			continue;
 		}
@@ -230,7 +250,7 @@ function readParts(note: string, view: View): NoteParts {
 			} else if (mark === "<!--") {
 				if (isBlock || isEditor) take(comments, from, close);
 			} else if (isBlock) {
-				const limit = containerEnd(lines, i, holder, close);
+				const limit = holderEnd(lines, i, holder, close);
 				if (mark === "$$") take(blocks, line.from, close, limit);
 				else take(comments, from, close, limit);
 			}
@@ -260,27 +280,64 @@ function finder(note: string, pattern: RegExp): Finder {
 	};
 }
 
-/** Whether a line is out of the quote, or left of the indent, of another. */
-function isOutside(line: Line, { quotes }: Line, indent: number): boolean {
-	return line.quotes < quotes || (!!line.content && line.outdent < indent);
+/** Whether this ends a list item above and to the right of it, or a quote. */
+const startsBlock = (content: string): boolean =>
+	HEADING_LINE_OR_COMMENT.test(content) || FENCE.test(content);
+
+/** Whether a line without the mark of a quote above it is still in it. */
+function goesOnInQuote(line: Line, { outer }: Line): boolean {
+	return (
+		!!line.content &&
+		!isItem(line) &&
+		line.indent < outer[line.quotes].indent + 4 &&
+		!startsBlock(line.content) &&
+		!/^(?:<!--|\${2,}[^$]*$)/.test(line.content)
+	);
+}
+
+/** Whether a line to the left of the text of a list item is still in it. */
+function goesOnInItem(lines: Line[], i: number, quotes: number): boolean {
+	const line = lines[i];
+	const above = lines[i - 1];
+	return (
+		!!above &&
+		(!!above.content || above.quotes > quotes) &&
+		!isItem(line.outer[quotes] ?? line) &&
+		(line.quotes > quotes || !startsBlock(line.content))
+	);
+}
+
+/** Whether line `i` is out of what holds a block above it. */
+function isOutside(
+	lines: Line[],
+	i: number,
+	{ first, indent, isCode }: Holder
+): boolean {
+	const line = lines[i];
+	const { quotes } = first;
+	if (line.quotes < quotes && !goesOnInQuote(line, first)) return true;
+	if (line.outer.slice(0, quotes).some(isItem)) return true;
+	if (!line.content) return false;
+	const { outdent } = line.outer[quotes] ?? line;
+	return outdent < indent && (isCode || !goesOnInItem(lines, i, quotes));
 }
 
 /**
- * Where the quote or list item that line `i` is in ends, or Infinity. No line
- * past `close` is read: from every block of a long callout that is too many.
+ * Where what holds the block on line `i` ends, or Infinity. No line past
+ * `close` is read: from every block of a long callout that is too many.
  */
-function containerEnd(
+function holderEnd(
 	lines: Line[],
 	i: number,
-	indent: number,
+	holder: Holder,
 	close: number
 ): number {
-	if (!lines[i].quotes && !indent) return Infinity;
+	if (!holder.first.quotes && !holder.indent) return Infinity;
 	let next = i + 1;
 	while (
 		next < lines.length &&
 		lines[next].from < close &&
-		!isOutside(lines[next], lines[i], indent)
+		!isOutside(lines, next, holder)
 	) {
 		next++;
 	}
@@ -296,13 +353,13 @@ function closingFence(
 	i: number,
 	mark: string,
 	item: number,
-	indent: number
+	holder: Holder
 ): number {
 	for (let j = i + 1; j < lines.length; j++) {
-		if (isOutside(lines[j], lines[i], indent)) break;
+		if (isOutside(lines, j, holder)) break;
 		const { quotes, content, outdent, indent: before, to } = lines[j];
 		const isClosing =
-			quotes === lines[i].quotes &&
+			quotes === holder.first.quotes &&
 			outdent === before &&
 			outdent < item + 4 &&
 			content.startsWith(mark) &&
@@ -311,6 +368,10 @@ function closingFence(
 	}
 	return Infinity;
 }
+
+const last = (indents?: number[]): number => indents?.[indents.length - 1] ?? 0;
+
+const isItem = ({ outdent, indent }: Columns): boolean => outdent < indent;
 
 function readColumns(marks: string): Columns {
 	const columns = marks.replace(/\t/g, "    ");
