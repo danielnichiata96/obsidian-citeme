@@ -462,6 +462,16 @@ describe("text the note hides", () => {
 			1,
 		],
 		[
+			"in a quoted list item, which has a comment behind its fence",
+			"> - ``` %% a\n>   b %%\n>   Done.",
+			1,
+		],
+		[
+			"below a fence in a quoted list item, which is none in the editor",
+			"> - ```\n```\na\n```\nDone.",
+			2,
+		],
+		[
 			"in a quote below one with a list, which only shows a fence",
 			"> - a\n\n>     ```\n>\n>   Done.",
 			1,

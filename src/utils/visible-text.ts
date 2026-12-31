@@ -245,22 +245,23 @@ function readParts(note: string, view: View): NoteParts {
 
 		const start = Math.max(at, line.to - line.content.length);
 		const fence = FENCE.exec(note.slice(start, line.to));
-		if (fence && isEditor && line.quotes) {
-			// Behind a list mark in a quote the editor sees no code.
-			if (!isItem(line) || line.outer.some(isItem)) {
-				take(blocks, line.from, quotedCodeEnd(lines, i));
-			}
-			continue;
-		}
+		at = start;
 		if (fence) {
 			const mark = fence[1] ?? fence[2];
-			const close = closingFence(lines, i, mark, own, holder);
-			const limit = holderEnd(lines, i, holder, close);
-			take(blocks, line.from, close, limit);
-			continue;
+			if (!isEditor || !line.quotes) {
+				const close = closingFence(lines, i, mark, own, holder);
+				const limit = holderEnd(lines, i, holder, close);
+				take(blocks, line.from, close, limit);
+				continue;
+			}
+			if (!isItem(line) || line.outer.some(isItem)) {
+				take(blocks, line.from, quotedCodeEnd(lines, i));
+				continue;
+			}
+			// Behind a list mark in a quote the editor sees no code.
+			at += mark.length;
 		}
 
-		at = start;
 		for (;;) {
 			const { from, to } = nextToken(at);
 			if (from >= line.to) break;
