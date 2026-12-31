@@ -13,7 +13,7 @@ import {
 	normalizeReferenceCheckResponse,
 	type CheckedReference,
 } from "../../src/utils/reference-check";
-import { visibleText } from "../../src/utils/visible-text";
+import { readViews, visibleText } from "../../src/utils/visible-text";
 import { loadSaasContract } from "../contracts/saas-contract-source";
 
 const saasContract = loadSaasContract();
@@ -209,7 +209,7 @@ describe("text the note hides", () => {
 
 	// Every note here was rendered in Obsidian 1.13.7 and 1.16.2. The editor
 	// greys out more than the reading view hides, and nothing that either of
-	// them hides may be sent.
+	// them hides may be sent. Where the two versions differ the newer one counts.
 	it.each([
 		["a comment", "%%\n# Bibliography\n\nPRIVATE\n%%"],
 		["an HTML comment", "<!--\n# Bibliography\n\nPRIVATE\n-->"],
@@ -338,60 +338,144 @@ describe("text the note hides", () => {
 	});
 
 	it.each([
-		["in a quote, whatever list the one above it has", "> - a\n\n>     ```\n>\n> "],
 		["below code with a line left of its list item", "- ```\na\n  ```\n  "],
+		[
+			"below code in a list item in a quote in another",
+			"- > - ```\n  >   a\n  >   ```\n  >\n  >   ",
+		],
+		["below a quote that code ends", "> ```\n> a\n```\nb\n```\n\n"],
+		["below a quote that a list item ends", "- > ```\n  > a\n- > "],
+		["below a quote that an empty line ends", "> ```\n> a\n\n"],
+		[
+			"below a mark that ends a comment in the editor and is text elsewhere",
+			"- a\n\n    %%\n\nb\n    %%\n    ",
+		],
 	])("reads an entry %s", (_where, above) => {
 		expect(extract(`## References\n\n${above}${doe}`)).toContain(doe);
 	});
 
+	// The number is that of the views in which Obsidian hides PRIVATE.
 	it.each([
-		["three spaces into a callout", "> ```\n> a\n>    ```\n> Done."],
-		["behind a tab in a callout", ">\t```\n>\ta\n>\t```\n>\n> Done."],
-		["with a fence in it", "> - Run\n\n  ```md\n    ```\n```\n\nDone."],
+		["three spaces into a callout", "> ```\n> a\n>    ```\n> Done.", 2],
+		["behind a tab in a callout", ">\t```\n>\ta\n>\t```\n>\n> Done.", 2],
+		["with a fence in it", "> - Run\n\n  ```md\n    ```\n  ```\n\nDone.", 2],
 		[
 			"with a fence in it, below a list and a callout",
-			"- Run\n\n> Tip.\n\n  ```md\n     ```\n```\n\nDone.",
+			"- Run\n\n> Tip.\n\n  ```md\n     ```\n  ```\n\nDone.",
+			2,
 		],
 		[
 			"with a fence in it, below a quote in a quote",
 			"> - Run\n>\n> > Tip.\n>\n>   ```md\n>      ```\n> ```\n>\n> Done.",
+			1,
 		],
 		[
 			"with a fence in it, in the quote of a new list item",
 			"- > - Run\n- >   ```md\n  >      ```\n  > ```\n  >\n  > Done.",
+			1,
 		],
 		[
 			"with a line that lacks its quote mark",
 			"> ```\n$$a$$\n> ```\n> Done.",
+			2,
 		],
 		[
 			"with a fence left of its list item",
 			"1. ```md\n   x\n ```\n```\nDone.",
+			1,
 		],
-		["that only the editor closes", "- ```\n\na\n  ```\nDone."],
-		["open in the list item above", "- ```\n- Done."],
-		["open in the quote of the list item above", "- > ```\n- > Done."],
+		["that only the editor closes", "- ```\n\na\n  ```\nDone.", 1],
+		["open in the list item above", "- ```\n- Done.", 1],
+		["open in the quote of the list item above", "- > ```\n- > Done.", 2],
 		[
 			"open in a list item below a nested one",
 			"- a\n  - b\nc\n\n  ```\n\nDone.",
+			1,
 		],
-		["open in a quote", "> ```\n> a\n\nDone."],
-		["open in a list item above a heading", "- ```\n# Done."],
-		["open in a list item above a comment", "- ```\n%%\na\n%%\nDone."],
-		["open in a quote above a list", "> ```\n- Done."],
-		["open in a quote above a remark", "> ```\n<!-- a -->\nDone."],
-		["open in a quote above math", "> ```\n$$\na\n$$\nDone."],
-		["open in a quote above a line", "> ```\n> a\n---\nDone."],
-		["open in a list item above a line", "- ```\n  a\n***\nDone."],
-		["open in a quote above indented code", "> ```\n> a\n    b\n> Done."],
+		["open in a quote", "> ```\n> a\n\nDone.", 2],
+		["open in a list item above a heading", "- ```\n# Done.", 1],
+		["open in a list item above a comment", "- ```\n%%\na\n%%\nDone.", 1],
+		["open in a quote above a list", "> ```\n- Done.", 2],
+		["open in a quote above a remark", "> ```\n<!-- a -->\nDone.", 1],
+		["open in a quote above math", "> ```\n$$\na\n$$\nDone.", 1],
+		["open in a quote above a line", "> ```\n> a\n---\nDone.", 1],
+		["open in a list item above a line", "- ```\n  a\n***\nDone.", 1],
+		["open in a quote above indented code", "> ```\n> a\n    b\n> Done.", 1],
 		[
 			"with an indented line that lacks its quote mark",
-			"- > ```\n  > a\n    b\n  > ```\n  > Done.",
+			"- a\n- > a\n  > ```\n    b\n  > ```\n  > Done.",
+			2,
 		],
-		["that only shows a fence", "    ```\nDone."],
-	])("sees the comments below code %s", (_where, code) => {
+		[
+			"in a list item, below a quote that starts empty",
+			"- ```\n  a\n\n>\n> Done.",
+			1,
+		],
+		[
+			"in a quote in a quote, with a line that lacks one of the marks",
+			">> ```\n>> a\n>    b\n>> ```\n>> Done.",
+			2,
+		],
+		[
+			"open in an indented quote above indented code",
+			" > ```\n > a\n    b\n > Done.",
+			1,
+		],
+		[
+			"below a comment that ends in a list",
+			"%%\n- a %%\n\n    ```\nDone.",
+			1,
+		],
+		[
+			"open in a quoted list item with a line that lacks its quote mark",
+			"> - a\nb\n>   ```\n>   c\n> - Done.",
+			1,
+		],
+		[
+			"open in the quoted item of a list, with an indented line that lacks its mark",
+			"1. > - a\n    b\n   >   ```\n   >   c\n   > - Done.",
+			1,
+		],
+		[
+			"that is none in the editor, below a line left of its list item",
+			"- a\nb\n\n    ```\n  Done.",
+			1,
+		],
+		[
+			"that ends in the editor behind a line without its quote mark",
+			"> ```\n    a\n> ```\n> Done.",
+			1,
+		],
+		[
+			"in a quote, ended in the editor by the other kind of fence",
+			"> ```\n> a\n> ~~~\n> Done.",
+			1,
+		],
+		[
+			"in a quote, ended in the editor by a fence behind text",
+			"> ```\n> a ```\n> Done.",
+			1,
+		],
+		[
+			"in a quoted list item, which is none in the editor",
+			"> - ```\n>   Done.",
+			1,
+		],
+		[
+			"in a quote below one with a list, which only shows a fence",
+			"> - a\n\n>     ```\n>\n>   Done.",
+			1,
+		],
+		["that only shows a fence", "    ```\nDone.", 2],
+	])("sees the comments below code %s", (_where, code, views) => {
 		const note = `${code} %% PRIVATE %%\n`;
-		expect(visibleText(note, 0, note.length)).toMatch(/Done\.$/);
+		// `visibleText` would not tell: it cuts comments out of code too.
+		const seeing = readViews(note).filter(({ comments }) =>
+			comments.some(
+				({ from, to }) => note.slice(from, to) === "%% PRIVATE %%"
+			)
+		);
+		expect(seeing).toHaveLength(views);
 	});
 
 	it("is looked for only once in a long note", () => {
@@ -412,6 +496,14 @@ describe("text the note hides", () => {
 		expect(performance.now() - start).toBeLessThan(1000);
 	});
 
+	it("comes out at once from code full of marks", () => {
+		// Looking for the end from each mark on took 5 seconds here.
+		const code = `\`\`\`\n${"<!-- ".repeat(30_000)}\n\`\`\``;
+		const start = performance.now();
+		expect(visibleText(code, 0, code.length)).toBe("```\n\n```");
+		expect(performance.now() - start).toBeLessThan(1000);
+	});
+
 	it("is cut out of a selection too, wherever the selection starts", () => {
 		const select = (marked: string) => {
 			const from = marked.indexOf("⟦");
@@ -428,6 +520,16 @@ describe("text the note hides", () => {
 		// reading view, and there from the only mark on in the editor.
 		expect(select(`⟦${doe} %%\nask\n%%\n\nPRIVATE⟧`)).toBe(doe);
 		expect(select(`⟦${doe} %% PRIVATE\n\nPRIVATE⟧`)).toBe(doe);
+		// The first mark is code in the reading view, so the next two hide.
+		expect(select(`⟦Type:\n\n    %%\n\n${doe} %% PRIVATE %%⟧`)).toBe("Type:");
+		// Math shows nothing of a line from the mark on.
+		expect(select("⟦$$\na %% PRIVATE\n$$⟧")).toBe("$$\na\n$$");
+		// This code goes on to the end, but not in the editor.
+		const code = "> ```\n    a\n> ```\n> b";
+		expect(select(`⟦${code} %% PRIVATE %% c %% PRIVATE %%⟧`)).toBe(
+			`${code} c`
+		);
+		expect(select(`⟦${code} <!-- PRIVATE -->⟧`)).toBe(code);
 		// References kept in a code block are in plain sight.
 		expect(select(`\`\`\`\n⟦${doe}⟧\n\`\`\``)).toBe(doe);
 		// "Select all" takes in the properties too, which nobody means to cite.

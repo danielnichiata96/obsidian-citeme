@@ -63,9 +63,26 @@ export function readViews(note: string): NoteView[] {
 export function visibleText(note: string, from: number, to: number): string {
 	const properties = FRONTMATTER.exec(note)?.[0].length ?? 0;
 	const start = to > properties ? Math.max(from, properties) : from;
-	const [first, second] = readViews(note);
-	const comments = [...first.comments, ...second.comments];
-	return dropBlanks(blankOut(note, comments).slice(start, to));
+	const hidden = readViews(note).flatMap(({ comments, blocks }) => [
+		...comments,
+		...blocks.flatMap((block) => commentsInBlock(note, block)),
+	]);
+	return dropBlanks(blankOut(note, hidden).slice(start, to));
+}
+
+/**
+ * The comments on the lines of code or math. Math does not show them, and nor
+ * does the editor where code that it ends goes on in the reading view. One that
+ * has no end on its line is taken up to there.
+ */
+function commentsInBlock(note: string, { from, to }: Range): Range[] {
+	const found = note
+		.slice(from, to)
+		.matchAll(/%%.*?(?:%%|$)|<!--.*?(?:-->|$)/gm);
+	return [...found].map(({ 0: text, index = 0 }) => ({
+		from: from + index,
+		to: from + index + text.length,
+	}));
 }
 
 /**
@@ -131,6 +148,8 @@ interface Line extends Range, Columns {
 interface Holder {
 	/** The line that the block starts on. */
 	first: Line;
+	/** The indents of the list items that its quotes are in. */
+	around: number[];
 	/** Columns in front of the text of the list item or indented code. */
 	indent: number;
 	isCode: boolean;
@@ -184,42 +203,56 @@ function readParts(note: string, view: View): NoteParts {
 		into.push({ from, to: at });
 	};
 
+	/** Leave the list items that line `i` ends in these quotes, or start one. */
+	const enter = (columns: Columns, i: number, quotes: number): void => {
+		const items = (lists[quotes] ??= []);
+		if (isEditor || !goesOnInItem(lines, i, quotes)) {
+			while (columns.outdent < last(items)) items.pop();
+		}
+		// A mark in front of the end of a comment is in the comment.
+		if (isItem(columns) && lines[i].from >= at) {
+			items.push(columns.indent);
+			// The quotes in it are not those of the item above.
+			lists.splice(quotes + 1);
+		}
+	};
+
 	const frontmatter = FRONTMATTER.exec(note);
 	if (frontmatter) take(blocks, 0, frontmatter[0].length);
 
 	for (let i = 0; i < lines.length; i++) {
 		const line = lines[i];
 		if (line.to < at) continue;
-		lists.splice(line.quotes + 1);
-		const filled = line.content ? [...line.outer, line] : line.outer;
-		filled.forEach((columns, quotes) => {
-			const items = (lists[quotes] ??= []);
-			if (!goesOnInItem(lines, i, quotes)) {
-				while (columns.outdent < last(items)) items.pop();
-			}
-			if (isItem(columns)) {
-				items.push(columns.indent);
-				// The quotes in it are not those of the item above.
-				lists.splice(quotes + 1);
-			}
-		});
+		const isInQuoteAbove =
+			line.quotes < lists.length - 1 &&
+			goesOnInQuote(line, last(lists[line.quotes]));
+		const quotes = isInQuoteAbove ? lists.length - 1 : line.quotes;
+		lists.splice(quotes + 1);
+		line.outer.forEach((columns, level) => enter(columns, i, level));
+		if (line.content) enter(line, i, quotes);
+
 		const item = last(lists[line.quotes]);
+		// Four columns further in it is indented code, closed by its indent.
+		const isCode = line.outdent >= item + 4;
+		const own = isCode ? item + 4 : item;
 		const holder: Holder = {
 			first: line,
+			around: line.outer.map((_, level) => last(lists[level])),
 			// The editor goes on looking past the item that a block is in.
-			indent: isEditor ? 0 : item,
-			isCode: false,
+			indent: isEditor && !isCode ? 0 : own,
+			isCode,
 		};
 
 		const start = Math.max(at, line.to - line.content.length);
 		const fence = FENCE.exec(note.slice(start, line.to));
+		if (fence && isEditor && line.quotes) {
+			// Behind a list mark in a quote the editor sees no code.
+			if (!isItem(line) || line.outer.some(isItem)) {
+				take(blocks, line.from, quotedCodeEnd(lines, i));
+			}
+			continue;
+		}
 		if (fence) {
-			// Four columns further in it is indented code, closed by its indent.
-			const textIndent = Math.max(item, line.quotes ? 1 : 0);
-			const codeIndent = textIndent + 4;
-			const isCode = line.outdent >= codeIndent;
-			const own = isCode ? codeIndent : textIndent;
-			if (isCode) Object.assign(holder, { indent: own, isCode });
 			const mark = fence[1] ?? fence[2];
 			const close = closingFence(lines, i, mark, own, holder);
 			const limit = holderEnd(lines, i, holder, close);
@@ -243,7 +276,7 @@ function readParts(note: string, view: View): NoteParts {
 				}
 				continue;
 			}
-			const isBlock = !note.slice(start, from).trim();
+			const isBlock = !isCode && !note.slice(start, from).trim();
 			if (close <= line.to) {
 				if (mark === "$$") at = close;
 				else take(comments, from, close);
@@ -284,12 +317,15 @@ function finder(note: string, pattern: RegExp): Finder {
 const startsBlock = (content: string): boolean =>
 	HEADING_LINE_OR_COMMENT.test(content) || FENCE.test(content);
 
-/** Whether a line without the mark of a quote above it is still in it. */
-function goesOnInQuote(line: Line, { outer }: Line): boolean {
+/**
+ * Whether a line without the mark of a quote above it is still in it. What the
+ * quote is in has its text at `indent`.
+ */
+function goesOnInQuote(line: Line, indent: number): boolean {
 	return (
 		!!line.content &&
 		!isItem(line) &&
-		line.indent < outer[line.quotes].indent + 4 &&
+		line.indent < indent + 4 &&
 		!startsBlock(line.content) &&
 		!/^(?:<!--|\${2,}[^$]*$)/.test(line.content)
 	);
@@ -311,13 +347,14 @@ function goesOnInItem(lines: Line[], i: number, quotes: number): boolean {
 function isOutside(
 	lines: Line[],
 	i: number,
-	{ first, indent, isCode }: Holder
+	{ first, around, indent, isCode }: Holder
 ): boolean {
 	const line = lines[i];
 	const { quotes } = first;
-	if (line.quotes < quotes && !goesOnInQuote(line, first)) return true;
+	if (line.quotes < quotes && !goesOnInQuote(line, around[line.quotes]))
+		return true;
 	if (line.outer.slice(0, quotes).some(isItem)) return true;
-	if (!line.content) return false;
+	if (!line.content && line.quotes <= quotes) return false;
 	const { outdent } = line.outer[quotes] ?? line;
 	return outdent < indent && (isCode || !goesOnInItem(lines, i, quotes));
 }
@@ -369,6 +406,22 @@ function closingFence(
 	return Infinity;
 }
 
+/**
+ * Where the code of a quote ends in the editor: at any other fence, also behind
+ * text, or before a line that starts a list item, or that is out of the quote
+ * and empty or a fence.
+ */
+function quotedCodeEnd(lines: Line[], i: number): number {
+	let next = i + 1;
+	for (; next < lines.length; next++) {
+		const line = lines[next];
+		if (isItem(line.outer[0] ?? line)) break;
+		if (!line.quotes && (!line.content || FENCE.test(line.content))) break;
+		if (/`{3}|~{3}/.test(line.content)) return line.to;
+	}
+	return lines[next - 1].to;
+}
+
 const last = (indents?: number[]): number => indents?.[indents.length - 1] ?? 0;
 
 const isItem = ({ outdent, indent }: Columns): boolean => outdent < indent;
@@ -382,7 +435,8 @@ function readLines(note: string): Line[] {
 	let from = 0;
 	return note.split("\n").map((text) => {
 		const [marks] = QUOTE_AND_LIST_MARKS.exec(text) as RegExpExecArray;
-		const outer = marks.split(">").map(readColumns);
+		// The space after the mark of a quote is part of the mark.
+		const outer = marks.split(/> ?/).map(readColumns);
 		const own = outer.pop() as Columns;
 		const line = {
 			from,
